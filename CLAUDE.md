@@ -17,8 +17,8 @@ pure-C shim + generated `extern "C"` block) and `depthai` (safe wrapper).
   are heap `shared_ptr` copies released by `dai_*_release`.
 - **Enum values and POD sizes are pinned** with `static_assert` in
   `depthai_c.cpp` and `size_of` tests in `depthai-sys/src/lib.rs`. Bumping
-  depthai-core (`DEPTHAI_TAG` in `build.rs`, `TAG` in `scripts/build_depthai.sh`,
-  the submodule) is a deliberate edit; the pins tell you what moved.
+  depthai-core (`DEPTHAI_TAG` and `RVC4_FW_VERSION` in `build.rs`, `TAG` and
+  `RVC4_FW_VERSION` in `scripts/build_depthai.sh`, the submodule) is a deliberate edit; the pins tell you what moved.
 - **Generated files are committed**: after editing the header run
   `python3 depthai-sys/scripts/gen_ffi.py && python3 depthai-sys/scripts/gen_stub.py`.
   CI diffs them.

@@ -9,7 +9,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"   # depthai-sys crate root
 VENDOR="$ROOT/vendor"
 SRC="$VENDOR/depthai-core"
 PREFIX="$VENDOR/depthai"
-TAG="v3.7.1"
+TAG="v3.13.0"
+# RVC4 firmware snapshot on artifacts.luxonis.com; must match the tag commit.
+RVC4_FW_VERSION="0.0.1+a0654097d56e1d9307a5d72d4fcb083e7ee79d19"
 
 mkdir -p "$VENDOR"
 
@@ -52,6 +54,7 @@ cmake -S "$SRC" -B "$SRC/build" -G Ninja \
     -D DEPTHAI_BUILD_EXAMPLES=OFF \
     -D DEPTHAI_BUILD_TESTS=OFF \
     -D DEPTHAI_BUILD_DOCS=OFF \
+    -D DEPTHAI_DEVICE_RVC4_VERSION="$RVC4_FW_VERSION" \
     -D CMAKE_INSTALL_PREFIX="$PREFIX" \
     -D CMAKE_INSTALL_RPATH='$ORIGIN' \
     ${DEPTHAI_CMAKE_EXTRA:-}

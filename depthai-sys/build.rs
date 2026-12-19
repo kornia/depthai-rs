@@ -19,7 +19,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[cfg_attr(not(feature = "vendored"), allow(dead_code))]
-const DEPTHAI_TAG: &str = "v3.7.1";
+const DEPTHAI_TAG: &str = "v3.13.0";
+// RVC4 firmware snapshot on artifacts.luxonis.com; must match the tag commit.
+#[cfg_attr(not(feature = "vendored"), allow(dead_code))]
+const RVC4_FW_VERSION: &str = "0.0.1+a0654097d56e1d9307a5d72d4fcb083e7ee79d19";
 
 fn env(name: &str) -> Option<String> {
     println!("cargo:rerun-if-env-changed={name}");
@@ -113,6 +116,7 @@ fn build_vendored() -> PathBuf {
         .define("DEPTHAI_BUILD_EXAMPLES", "OFF")
         .define("DEPTHAI_BUILD_TESTS", "OFF")
         .define("DEPTHAI_BUILD_DOCS", "OFF")
+        .define("DEPTHAI_DEVICE_RVC4_VERSION", RVC4_FW_VERSION)
         .define("CMAKE_INSTALL_RPATH", "$ORIGIN")
         .env("CMAKE_BUILD_PARALLEL_LEVEL", jobs.to_string())
         .build_arg(format!("-j{jobs}"));
