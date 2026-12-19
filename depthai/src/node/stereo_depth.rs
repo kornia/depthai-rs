@@ -130,7 +130,6 @@ impl PostProcessing<'_> {
         })?;
         Ok(self)
     }
-    /// Before depthai-core 3.13, factor 3 on RVC4 read past the input and emitted extra rows.
     pub fn set_decimation_factor(&self, factor: u32) -> Result<&Self> {
         check(unsafe {
             sys::dai_stereo_depth_pp_set_decimation_factor(self.node.0.raw(), factor)

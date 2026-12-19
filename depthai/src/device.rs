@@ -39,8 +39,7 @@ impl Drop for DeviceInner {
 /// `std::shared_ptr<dai::Device>` in C++); the connection closes when the last
 /// clone — and every [`Pipeline`](crate::Pipeline) built on it — is dropped.
 ///
-/// Before depthai-core 3.13, closing an RVC4 over USB could hang after a firmware crash; an
-/// RVC2 PoE reopen after a killed host now takes ~9 s (was up to 80 s).
+/// An RVC2 PoE reopen after a killed host takes ~9 s.
 #[derive(Clone, Debug)]
 pub struct Device {
     inner: Arc<DeviceInner>,
@@ -92,7 +91,7 @@ impl Device {
     }
 
     /// Close the connection now (also happens when the last clone drops). See the
-    /// type docs for close/reopen timing.
+    /// type docs for reopen timing.
     pub fn close(&self) -> Result<()> {
         check(unsafe { sys::dai_device_close(self.raw()) })
     }
@@ -116,7 +115,7 @@ impl Device {
         out_string(|p| unsafe { sys::dai_device_product_name(self.raw(), p) })
     }
 
-    /// `getUsbSpeed()`: `Unknown` over PoE/Ethernet and over the RVC4 gate link.
+    /// `getUsbSpeed()`: `Unknown` over PoE/Ethernet.
     pub fn usb_speed(&self) -> Result<UsbSpeed> {
         out_val(|v| unsafe { sys::dai_device_usb_speed(self.raw(), v) }).map(UsbSpeed::from_raw)
     }
@@ -156,8 +155,8 @@ impl Device {
     }
 
     /// `setExternalFrameSyncRole(role)`: depthai's `(ok, reason)` tuple; `ok == false` is
-    /// not an `Err`. Set it before `Pipeline::start`; refused while a pipeline runs.
-    /// `Isolated` is RVC4.
+    /// not an `Err`. RVC4 (refused while a pipeline runs); RVC2 support unverified, may
+    /// return `Err`.
     pub fn set_external_frame_sync_role(
         &self,
         role: ExternalFrameSyncRole,
@@ -170,7 +169,7 @@ impl Device {
     }
 
     /// `getExternalFrameSyncRole()`: the applied role after a set or a start, else the
-    /// role `AutoDetect` would pick.
+    /// role `AutoDetect` would pick. RVC4; RVC2 support unverified, may return `Err`.
     pub fn external_frame_sync_role(&self) -> Result<ExternalFrameSyncRole> {
         out_val(|v| unsafe { sys::dai_device_get_external_frame_sync_role(self.raw(), v) })
             .map(ExternalFrameSyncRole::from_raw)
@@ -188,7 +187,7 @@ impl Device {
     /// Set the IR dot-projector intensity in `0.0..=1.0`. `mask`: `None` = all
     /// projectors. Returns depthai's success flag (`false` on boards without one).
     /// Needs a started pipeline on the device. Dot and flood share a 1.0 power budget on
-    /// OAK-D Pro PoE (3.12) and SR-PoE R3 (3.13); on RVC4 an OS power profile may limit IR.
+    /// OAK-D Pro PoE and SR-PoE R3; on RVC4 an OS power profile may limit IR.
     pub fn set_ir_laser_dot_projector_intensity(
         &self,
         intensity: f32,

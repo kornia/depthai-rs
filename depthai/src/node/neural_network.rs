@@ -70,7 +70,7 @@ impl NeuralNetwork {
     /// `NeuralNetwork::build(camera, model, fps, resizeMode)`: fetch `model` from
     /// the zoo for this device's platform, request a matching output from
     /// `camera` and link it. `None` = depthai's defaults (unthrottled; the archive's
-    /// resize mode, else `Crop`; it was always `Crop` before 3.12).
+    /// resize mode, else `Crop`).
     ///
     /// Checks the archive's platform. The default input type is `Bgr888p` on RVC2 and
     /// `Bgr888i` on RVC4.
@@ -93,7 +93,7 @@ impl NeuralNetwork {
 
     /// `NeuralNetwork::build(output, archive)`: link `output` into `in` and load `archive`.
     /// BLOB/SUPERBLOB archives throw on RVC4; a plain DLC archive on RVC2 is not rejected
-    /// here (it fails later), one with runtime dependencies is.
+    /// here (outcome device-side), one with runtime dependencies is.
     pub fn build_output<M: Message>(&self, output: &Output<M>, archive: &NNArchive) -> Result<()> {
         build_output(
             &self.0,
@@ -104,7 +104,7 @@ impl NeuralNetwork {
     }
 
     /// BLOB/SUPERBLOB archives throw on RVC4; a plain DLC archive on RVC2 is not rejected
-    /// here (it fails later), one with runtime dependencies is.
+    /// here (outcome device-side), one with runtime dependencies is.
     pub fn set_nn_archive(&self, archive: &NNArchive) -> Result<()> {
         check(unsafe { sys::dai_neural_network_set_nn_archive(self.0.raw(), archive.raw()) })
     }

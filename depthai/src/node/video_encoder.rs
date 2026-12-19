@@ -36,7 +36,7 @@ impl VideoEncoder {
             sys::dai_video_encoder_set_default_profile_preset(self.0.raw(), fps, profile.to_raw())
         })
     }
-    /// Keyframe every `freq` frames. Had no effect on RVC4 before depthai-core 3.9.
+    /// Keyframe every `freq` frames.
     pub fn set_keyframe_frequency(&self, freq: i32) -> Result<()> {
         check(unsafe { sys::dai_video_encoder_set_keyframe_frequency(self.0.raw(), freq) })
     }

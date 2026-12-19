@@ -103,7 +103,8 @@ fn build_vendored() -> PathBuf {
     let target = std::env::var("TARGET").unwrap_or_default();
     let prefix = cache_root().join(DEPTHAI_TAG).join(&target);
     let stamp = prefix.join(".build-stamp");
-    if is_prefix(&prefix) && std::fs::read_to_string(&stamp).ok().as_deref() == Some(DEPTHAI_TAG) {
+    let want = format!("{DEPTHAI_TAG} {RVC4_FW_VERSION}");
+    if is_prefix(&prefix) && std::fs::read_to_string(&stamp).is_ok_and(|s| s == want) {
         return prefix;
     }
     let jobs = jobs();
@@ -124,7 +125,7 @@ fn build_vendored() -> PathBuf {
         cfg.generator("Ninja");
     }
     let dst = cfg.build();
-    std::fs::write(&stamp, DEPTHAI_TAG).expect("write stamp");
+    std::fs::write(&stamp, &want).expect("write stamp");
     dst
 }
 

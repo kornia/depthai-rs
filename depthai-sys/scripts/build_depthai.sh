@@ -18,10 +18,10 @@ mkdir -p "$VENDOR"
 # Precompiled-once: if the prefix is already installed, do nothing — no clone, no
 # vcpkg, no compile. (DEPTHAI_FORCE=1 to rebuild; `pixi run depthai-unpack` to
 # restore a packaged prefix on a fresh machine instead of building.)
-# The stamp keys the install on the $TAG it was built from: the old guard was "a .so
+# The stamp keys the install on $TAG + $RVC4_FW_VERSION: the old guard was "a .so
 # exists", so a TAG bump silently kept the previous library.
 STAMP="$PREFIX/.build-stamp"
-WANT="$TAG"
+WANT="$TAG $RVC4_FW_VERSION"
 if ls "$PREFIX"/lib/libdepthai-core.so* >/dev/null 2>&1 && [ -z "${DEPTHAI_FORCE:-}" ] \
    && [ "$(cat "$STAMP" 2>/dev/null)" = "$WANT" ]; then
     echo "[depthai] already installed at $PREFIX ($TAG) — skipping"

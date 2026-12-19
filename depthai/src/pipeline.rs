@@ -96,8 +96,7 @@ impl Pipeline {
 
     /// Build (if needed), upload and start the pipeline on the device.
     ///
-    /// On RVC4 an NN model that cannot build makes this throw since 3.13 (was a firmware
-    /// crash); a link drop during asset transfer throws since 3.12 (was an abort).
+    /// `Err` on a link drop during asset transfer, and on RVC4 when an NN model cannot build.
     pub fn start(&self) -> Result<()> {
         check(unsafe { sys::dai_pipeline_start(self.raw()) })
     }
