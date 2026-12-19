@@ -24,7 +24,7 @@ pub const DAI_OK: i32 = 0;
 pub const DAI_ERR: i32 = -1;
 
 /// The depthai-core tag this crate's constants were pinned against.
-pub const DEPTHAI_CORE_TAG: &str = "v3.7.1";
+pub const DEPTHAI_CORE_TAG: &str = "v3.13.0";
 
 // ---------------------------------------------------------------------------
 // Opaque handles
@@ -194,6 +194,11 @@ pub const DAI_ORDER_C: i32 = 0x3;
 pub const DAI_PLATFORM_RVC2: i32 = 0;
 pub const DAI_PLATFORM_RVC3: i32 = 1;
 pub const DAI_PLATFORM_RVC4: i32 = 2;
+
+pub const DAI_EXT_FSYNC_AUTO_DETECT: i32 = -1;
+pub const DAI_EXT_FSYNC_MASTER: i32 = 0;
+pub const DAI_EXT_FSYNC_SLAVE: i32 = 1;
+pub const DAI_EXT_FSYNC_ISOLATED: i32 = 2;
 
 // ---------------------------------------------------------------------------
 // PODs — field order and types must match csrc/depthai_c.h exactly.
@@ -383,6 +388,23 @@ pub struct dai_encoded_frame_info {
     pub exposure_us: u64,
 }
 
+/// One entry of `getCameraSensorNames()`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct dai_camera_sensor_name {
+    /// `dai::CameraBoardSocket`.
+    pub socket: i32,
+    /// NUL-terminated, truncated to fit.
+    pub name: [u8; 60],
+}
+
+impl Default for dai_camera_sensor_name {
+    fn default() -> Self {
+        // SAFETY: all-zero is valid for every field.
+        unsafe { core::mem::zeroed() }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,6 +423,7 @@ mod tests {
         assert_eq!(size_of::<dai_encoded_frame_info>(), 64);
         assert_eq!(size_of::<dai_tensor_info>(), 164);
         assert_eq!(size_of::<dai_img_detection>(), 88);
+        assert_eq!(size_of::<dai_camera_sensor_name>(), 64);
         assert_eq!(align_of::<dai_img_frame_info>(), 8);
         assert_eq!(align_of::<dai_imu_packet>(), 8);
     }

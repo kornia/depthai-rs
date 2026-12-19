@@ -69,7 +69,11 @@ pub(crate) fn build_output<M: Message>(
 impl NeuralNetwork {
     /// `NeuralNetwork::build(camera, model, fps, resizeMode)`: fetch `model` from
     /// the zoo for this device's platform, request a matching output from
-    /// `camera` and link it. `None` = depthai's defaults (unthrottled, `Crop`).
+    /// `camera` and link it. `None` = depthai's defaults (unthrottled; the archive's
+    /// resize mode, else `Crop`; it was always `Crop` before 3.12).
+    ///
+    /// Checks the archive's platform. The default input type is `Bgr888p` on RVC2 and
+    /// `Bgr888i` on RVC4.
     pub fn build_camera(
         &self,
         camera: &Camera,
@@ -88,6 +92,8 @@ impl NeuralNetwork {
     }
 
     /// `NeuralNetwork::build(output, archive)`: link `output` into `in` and load `archive`.
+    /// BLOB/SUPERBLOB archives throw on RVC4; a plain DLC archive on RVC2 is not rejected
+    /// here (it fails later), one with runtime dependencies is.
     pub fn build_output<M: Message>(&self, output: &Output<M>, archive: &NNArchive) -> Result<()> {
         build_output(
             &self.0,
@@ -97,14 +103,18 @@ impl NeuralNetwork {
         )
     }
 
+    /// BLOB/SUPERBLOB archives throw on RVC4; a plain DLC archive on RVC2 is not rejected
+    /// here (it fails later), one with runtime dependencies is.
     pub fn set_nn_archive(&self, archive: &NNArchive) -> Result<()> {
         check(unsafe { sys::dai_neural_network_set_nn_archive(self.0.raw(), archive.raw()) })
     }
 
+    /// Honoured on RVC4 (minimum 1).
     pub fn set_num_inference_threads(&self, n: i32) -> Result<()> {
         check(unsafe { sys::dai_neural_network_set_num_inference_threads(self.0.raw(), n) })
     }
 
+    /// No effect on RVC4 (`numFrames` is never read there).
     pub fn set_num_pool_frames(&self, n: i32) -> Result<()> {
         check(unsafe { sys::dai_neural_network_set_num_pool_frames(self.0.raw(), n) })
     }

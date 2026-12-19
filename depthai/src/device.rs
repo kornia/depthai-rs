@@ -1,5 +1,6 @@
 //! [`Device`]: a connection to one OAK, and device enumeration.
 
+use std::collections::HashMap;
 use std::ptr::NonNull;
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,7 +9,8 @@ use depthai_sys as sys;
 
 use crate::calibration::CalibrationHandler;
 use crate::enums::{
-    opt_raw, CameraBoardSocket, DeviceState, Platform, UsbSpeed, XLinkPlatform, XLinkProtocol,
+    opt_raw, CameraBoardSocket, DeviceState, ExternalFrameSyncRole, Platform, UsbSpeed,
+    XLinkPlatform, XLinkProtocol,
 };
 use crate::error::{
     check, cstring, duration_from_ns, fill_vec, fixed_string, out_bool, out_handle, out_string,
@@ -36,6 +38,9 @@ impl Drop for DeviceInner {
 /// A connected OAK device. Cloning shares the same connection (like copying a
 /// `std::shared_ptr<dai::Device>` in C++); the connection closes when the last
 /// clone — and every [`Pipeline`](crate::Pipeline) built on it — is dropped.
+///
+/// Before depthai-core 3.13, closing an RVC4 over USB could hang after a firmware crash; an
+/// RVC2 PoE reopen after a killed host now takes ~9 s (was up to 80 s).
 #[derive(Clone, Debug)]
 pub struct Device {
     inner: Arc<DeviceInner>,
@@ -46,7 +51,8 @@ impl Device {
     ///
     /// `id`: `None` = the first available device; `Some` = an MxId (USB or PoE),
     /// an IP address (PoE) or a device name. `max_usb_speed`: cap the USB link
-    /// (`None` = depthai's default, USB 3). Ignored for PoE.
+    /// (`None` = depthai's default, USB 3). Ignored for PoE and on RVC4 (the cap only
+    /// reaches the RVC2 firmware boot path).
     pub fn open(id: Option<&str>, max_usb_speed: Option<UsbSpeed>) -> Result<Device> {
         let id_c = id.map(cstring).transpose()?;
         let id_ptr = id_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
@@ -59,7 +65,8 @@ impl Device {
     }
 
     /// `Device(const DeviceInfo&, UsbSpeed)`: connect to a device from
-    /// [`all_available`](Self::all_available) without re-enumerating.
+    /// [`all_available`](Self::all_available) without re-enumerating. `max_usb_speed` is
+    /// ignored on RVC4, as in [`open`](Self::open).
     pub fn open_info(info: &DeviceInfo, max_usb_speed: Option<UsbSpeed>) -> Result<Device> {
         let raw_info = info.to_raw();
         let raw = out_handle(|out| unsafe {
@@ -84,7 +91,8 @@ impl Device {
         Ok(raw.iter().map(DeviceInfo::from_raw).collect())
     }
 
-    /// Close the connection now (also happens when the last clone drops).
+    /// Close the connection now (also happens when the last clone drops). See the
+    /// type docs for close/reopen timing.
     pub fn close(&self) -> Result<()> {
         check(unsafe { sys::dai_device_close(self.raw()) })
     }
@@ -98,11 +106,17 @@ impl Device {
         out_string(|p| unsafe { sys::dai_device_id(self.raw(), p) })
     }
 
-    /// The device's product name (e.g. `OAK-D-PRO`).
+    /// `getDeviceName()`: empty when unavailable.
     pub fn name(&self) -> Result<String> {
         out_string(|p| unsafe { sys::dai_device_name(self.raw(), p) })
     }
 
+    /// `getProductName()` (e.g. `OAK-D-PRO-POE`): empty when unavailable.
+    pub fn product_name(&self) -> Result<String> {
+        out_string(|p| unsafe { sys::dai_device_product_name(self.raw(), p) })
+    }
+
+    /// `getUsbSpeed()`: `Unknown` over PoE/Ethernet and over the RVC4 gate link.
     pub fn usb_speed(&self) -> Result<UsbSpeed> {
         out_val(|v| unsafe { sys::dai_device_usb_speed(self.raw(), v) }).map(UsbSpeed::from_raw)
     }
@@ -127,7 +141,44 @@ impl Device {
         out_string(|p| unsafe { sys::dai_device_connected_imu(self.raw(), p) })
     }
 
+    /// `getCameraSensorNames()`: sensor model per populated socket (e.g. `OV9282`).
+    pub fn camera_sensor_names(&self) -> Result<HashMap<CameraBoardSocket, String>> {
+        let raw = fill_vec::<sys::dai_camera_sensor_name>(16, |buf| {
+            // SAFETY: buf has `len` valid entries; the shim reports the total count.
+            out_val(|n| unsafe {
+                sys::dai_device_camera_sensor_names(self.raw(), buf.as_mut_ptr(), buf.len(), n)
+            })
+        })?;
+        Ok(raw
+            .iter()
+            .map(|e| (CameraBoardSocket::from_raw(e.socket), fixed_string(&e.name)))
+            .collect())
+    }
+
+    /// `setExternalFrameSyncRole(role)`: depthai's `(ok, reason)` tuple; `ok == false` is
+    /// not an `Err`. Set it before `Pipeline::start`; refused while a pipeline runs.
+    /// `Isolated` is RVC4.
+    pub fn set_external_frame_sync_role(
+        &self,
+        role: ExternalFrameSyncRole,
+    ) -> Result<(bool, String)> {
+        let mut ok = 0i32;
+        let reason = out_string(|p| unsafe {
+            sys::dai_device_set_external_frame_sync_role(self.raw(), role.to_raw(), &mut ok, p)
+        })?;
+        Ok((ok != 0, reason))
+    }
+
+    /// `getExternalFrameSyncRole()`: the applied role after a set or a start, else the
+    /// role `AutoDetect` would pick.
+    pub fn external_frame_sync_role(&self) -> Result<ExternalFrameSyncRole> {
+        out_val(|v| unsafe { sys::dai_device_get_external_frame_sync_role(self.raw(), v) })
+            .map(ExternalFrameSyncRole::from_raw)
+    }
+
     /// Read the factory calibration from the EEPROM (one RPC; cache the result).
+    /// A missing EEPROM yields an empty handler, not an error; its getters fail later.
+    /// RVC4 merges CBA calibration with the EEPROM data.
     pub fn read_calibration(&self) -> Result<CalibrationHandler> {
         let raw = out_handle(|out| unsafe { sys::dai_device_read_calibration(self.raw(), out) })?;
         // SAFETY: freshly created by the shim, owned by us from here on.
@@ -136,7 +187,8 @@ impl Device {
 
     /// Set the IR dot-projector intensity in `0.0..=1.0`. `mask`: `None` = all
     /// projectors. Returns depthai's success flag (`false` on boards without one).
-    /// Needs a started pipeline on the device.
+    /// Needs a started pipeline on the device. Dot and flood share a 1.0 power budget on
+    /// OAK-D Pro PoE (3.12) and SR-PoE R3 (3.13); on RVC4 an OS power profile may limit IR.
     pub fn set_ir_laser_dot_projector_intensity(
         &self,
         intensity: f32,
@@ -153,7 +205,8 @@ impl Device {
     }
 
     /// Set the IR flood-light intensity in `0.0..=1.0`. See
-    /// [`set_ir_laser_dot_projector_intensity`](Self::set_ir_laser_dot_projector_intensity).
+    /// [`set_ir_laser_dot_projector_intensity`](Self::set_ir_laser_dot_projector_intensity)
+    /// (shared power budget).
     pub fn set_ir_flood_light_intensity(&self, intensity: f32, mask: Option<i32>) -> Result<bool> {
         out_bool(|ok| unsafe {
             sys::dai_device_set_ir_flood_light_intensity(

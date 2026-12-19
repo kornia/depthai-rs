@@ -25,7 +25,9 @@ impl Imu {
     }
 
     /// Enable `sensor` at `report_rate_hz`. The BNO086 gyro tops out at 400 Hz;
-    /// asking for more throws at `Pipeline::start`.
+    /// asking for more throws at `Pipeline::start` on RVC2. RVC4 clamps rates and skips
+    /// `LINEAR_ACCELERATION`, `GRAVITY`, `GEOMAGNETIC_*` and `ARVR_*` with a warning;
+    /// it throws only if no sensor remains.
     pub fn enable_sensor(&self, sensor: ImuSensor, report_rate_hz: u32) -> Result<()> {
         check(unsafe { sys::dai_imu_enable_sensor(self.0.raw(), sensor.to_raw(), report_rate_hz) })
     }
@@ -35,7 +37,8 @@ impl Imu {
         check(unsafe { sys::dai_imu_set_batch_report_threshold(self.0.raw(), n) })
     }
 
-    /// Upper bound on reports per batch (depthai caps at 5).
+    /// Upper bound on reports per batch (depthai caps at 5; RVC4 does not enforce the cap
+    /// and uses the max of this and the batch threshold).
     pub fn set_max_batch_reports(&self, n: i32) -> Result<()> {
         check(unsafe { sys::dai_imu_set_max_batch_reports(self.0.raw(), n) })
     }

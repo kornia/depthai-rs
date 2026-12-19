@@ -1,4 +1,4 @@
-//! [`CameraControl`]: the message that sets a camera's focus (and, later, its other controls).
+//! [`CameraControl`]: the message that sets a camera's focus and auto-exposure limits.
 
 use depthai_sys as sys;
 
@@ -35,6 +35,7 @@ impl Message for CameraControl {
 
 impl CameraControl {
     /// `CameraControl()` with `setManualFocus(lensPosition)`: `0..=255`; also turns autofocus off.
+    /// On RVC4 it forces AF off and maps the lens position as `lens / 255`.
     pub fn manual_focus(lens_position: u8) -> Result<Self> {
         let raw = out_handle(|out| unsafe { sys::dai_camera_control_new(out) })?;
         // SAFETY: a fresh owned handle from the shim.
@@ -47,7 +48,8 @@ impl CameraControl {
         Ok(control)
     }
 
-    /// `CameraControl()` with `setAutoFocusMode(mode)`.
+    /// `CameraControl()` with `setAutoFocusMode(mode)`. On RVC4 the two continuous modes
+    /// collapse into one HAL mode.
     pub fn auto_focus(mode: AutoFocusMode) -> Result<Self> {
         let raw = out_handle(|out| unsafe { sys::dai_camera_control_new(out) })?;
         // SAFETY: a fresh owned handle from the shim.
@@ -55,6 +57,33 @@ impl CameraControl {
         // SAFETY: as in `manual_focus`.
         check(unsafe {
             sys::dai_camera_control_set_auto_focus_mode(control.any.raw().cast_mut(), mode.to_raw())
+        })?;
+        Ok(control)
+    }
+
+    /// `CameraControl()` with `setAutoExposureLimit(maxExposureTimeUs)`: cap AE exposure time.
+    pub fn auto_exposure_limit(max_exposure_time_us: u32) -> Result<Self> {
+        let raw = out_handle(|out| unsafe { sys::dai_camera_control_new(out) })?;
+        // SAFETY: a fresh owned handle from the shim.
+        let control: Self = unsafe { typed_from_raw(raw) }?;
+        // SAFETY: as in `manual_focus`.
+        check(unsafe {
+            sys::dai_camera_control_set_auto_exposure_limit(
+                control.any.raw().cast_mut(),
+                max_exposure_time_us,
+            )
+        })?;
+        Ok(control)
+    }
+
+    /// `CameraControl()` with `setAutoExposureMaxISO(aeMaxISO)`: cap AE sensitivity.
+    pub fn auto_exposure_max_iso(max_iso: u32) -> Result<Self> {
+        let raw = out_handle(|out| unsafe { sys::dai_camera_control_new(out) })?;
+        // SAFETY: a fresh owned handle from the shim.
+        let control: Self = unsafe { typed_from_raw(raw) }?;
+        // SAFETY: as in `manual_focus`.
+        check(unsafe {
+            sys::dai_camera_control_set_auto_exposure_max_iso(control.any.raw().cast_mut(), max_iso)
         })?;
         Ok(control)
     }

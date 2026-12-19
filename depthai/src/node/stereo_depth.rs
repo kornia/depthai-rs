@@ -50,32 +50,40 @@ impl StereoDepth {
         self.0.output_required("confidenceMap")
     }
 
+    /// Presets set different parameters on RVC4 (`Accuracy`/`Face`/`Robotics`/`HighDetail`
+    /// share one block), so depth is not numerically equal to RVC2.
     pub fn set_default_profile_preset(&self, preset: StereoPresetMode) -> Result<()> {
         check(unsafe {
             sys::dai_stereo_depth_set_default_profile_preset(self.0.raw(), preset.to_raw())
         })
     }
+    /// No effect on RVC4: the preset sets the (software) LR check.
     pub fn set_left_right_check(&self, enable: bool) -> Result<()> {
         check(unsafe { sys::dai_stereo_depth_set_left_right_check(self.0.raw(), enable as i32) })
     }
+    /// No effect on RVC4: subpixel is always on (4 fractional bits).
     pub fn set_subpixel(&self, enable: bool) -> Result<()> {
         check(unsafe { sys::dai_stereo_depth_set_subpixel(self.0.raw(), enable as i32) })
     }
+    /// RVC4 honours only the initial value (range 0-126); enabling it at runtime is
+    /// unsupported.
     pub fn set_extended_disparity(&self, enable: bool) -> Result<()> {
         check(unsafe { sys::dai_stereo_depth_set_extended_disparity(self.0.raw(), enable as i32) })
     }
     /// Output size of the depth map. XLink requires even dimensions. Not supported
-    /// on RVC4 (depthai throws at the call).
+    /// on RVC4 (depthai throws at the call, but only once the node has a device).
     pub fn set_output_size(&self, width: u32, height: u32) -> Result<()> {
         check(unsafe {
             sys::dai_stereo_depth_set_output_size(self.0.raw(), width as i32, height as i32)
         })
     }
+    /// No effect on RVC4 (`depthAlignCamera` is never read there); use the Align node.
     pub fn set_depth_align(&self, socket: CameraBoardSocket) -> Result<()> {
         check(unsafe {
             sys::dai_stereo_depth_set_depth_align_socket(self.0.raw(), socket.to_raw())
         })
     }
+    /// Applied in software on RVC4; the scale is not equivalent to RVC2 across presets.
     pub fn set_confidence_threshold(&self, threshold: i32) -> Result<()> {
         check(unsafe { sys::dai_stereo_depth_set_confidence_threshold(self.0.raw(), threshold) })
     }
@@ -122,6 +130,7 @@ impl PostProcessing<'_> {
         })?;
         Ok(self)
     }
+    /// Before depthai-core 3.13, factor 3 on RVC4 read past the input and emitted extra rows.
     pub fn set_decimation_factor(&self, factor: u32) -> Result<&Self> {
         check(unsafe {
             sys::dai_stereo_depth_pp_set_decimation_factor(self.node.0.raw(), factor)

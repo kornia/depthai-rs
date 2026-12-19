@@ -5,7 +5,7 @@ use std::time::Duration;
 use depthai_sys as sys;
 
 use crate::enums::{Datatype, ImgFrameType};
-use crate::error::{out_val, Result};
+use crate::error::{out_val, poll_val, Result};
 use crate::message::{AnyMessage, Message, Sealed};
 
 /// The image-specific metadata of an [`ImgFrame`] (timestamps, sequence number
@@ -76,8 +76,16 @@ impl ImgFrame {
     /// `getExposureTime()`: how long the sensor exposed this frame. [`Duration::ZERO`] when
     /// the frame carries none. [`timestamp`](Message::timestamp) is the END of that exposure,
     /// so `timestamp - exposure / 2` is `getTimestamp(CameraExposureOffset::MIDDLE)`.
+    /// Above 121 FPS on RVC4, every frame carries exposure/ISO only since 3.13 (before,
+    /// 3 of 4 frames reported 0).
     pub fn exposure(&self) -> Duration {
         self.exposure
+    }
+
+    /// `getSensorTemperature()` in degrees Celsius; `None` when the frame carries no
+    /// reading. Filled for all RVC4 sensors since 3.13; RVC2 likely `None` (unverified).
+    pub fn sensor_temperature(&self) -> Result<Option<f32>> {
+        poll_val(|v| unsafe { sys::dai_img_frame_sensor_temperature(self.any.raw(), v) })
     }
 
     pub fn height(&self) -> u32 {

@@ -23,7 +23,8 @@ node_type!(
 
 impl DetectionNetwork {
     /// `DetectionNetwork::build(camera, model, fps, resizeMode)`; `None` =
-    /// depthai's defaults (unthrottled, `Crop`).
+    /// depthai's defaults (unthrottled; the archive's resize mode, else `Crop`). See
+    /// [`NeuralNetwork::build_camera`](crate::node::NeuralNetwork::build_camera).
     pub fn build_camera(
         &self,
         camera: &Camera,
@@ -42,6 +43,8 @@ impl DetectionNetwork {
     }
 
     /// `DetectionNetwork::build(output, archive)`: link `output` into `input` and load `archive`.
+    /// BLOB/SUPERBLOB archives throw on RVC4; a plain DLC archive on RVC2 is not rejected
+    /// here (it fails later), one with runtime dependencies is.
     pub fn build_output<M: Message>(&self, output: &Output<M>, archive: &NNArchive) -> Result<()> {
         build_output(
             &self.0,

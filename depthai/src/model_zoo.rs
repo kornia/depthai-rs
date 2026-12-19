@@ -68,8 +68,8 @@ impl NNModelDescription {
 
 /// `dai::getModelFromZoo(desc, useCached, cacheDir, apiKey)`: download (or find
 /// cached) the NNArchive for `desc` and return its path. `cache_dir` `None` =
-/// depthai's default (`DEPTHAI_ZOO_CACHE_PATH`, else `.depthai_cached_models`
-/// in the working directory). Needs `desc.platform`.
+/// depthai's default (`DEPTHAI_ZOO_CACHE_PATH`, else `getDaiCacheDir()/models`;
+/// moved in 3.13, so older caches re-download). Needs `desc.platform`.
 pub fn get_model_from_zoo(
     desc: &NNModelDescription,
     use_cached: bool,

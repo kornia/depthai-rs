@@ -1,5 +1,5 @@
 // Weak fallback definitions for symbols a DEPTHAI_OPENCV_SUPPORT=OFF build of
-// depthai-core v3.7.1 leaves UNDEFINED inside libdepthai-core.so itself
+// depthai-core (v3.7.1) leaves UNDEFINED inside libdepthai-core.so itself
 // (ImageFilters / Rectification are only compiled with OpenCV, but other TUs still
 // reference them, so the shared library cannot be linked into an executable).
 //
