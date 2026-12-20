@@ -118,6 +118,8 @@ fn build_vendored() -> PathBuf {
         .define("DEPTHAI_BUILD_TESTS", "OFF")
         .define("DEPTHAI_BUILD_DOCS", "OFF")
         .define("DEPTHAI_DEVICE_RVC4_VERSION", RVC4_FW_VERSION)
+        // The firmware checksum comes from the same server, so verify that server.
+        .define("CMAKE_TLS_VERIFY", "ON")
         .define("CMAKE_INSTALL_RPATH", "$ORIGIN")
         .env("CMAKE_BUILD_PARALLEL_LEVEL", jobs.to_string())
         .build_arg(format!("-j{jobs}"));

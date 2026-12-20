@@ -65,6 +65,12 @@ DEPTHAI_CMAKE_EXTRA="-D DEPTHAI_OPENCV_SUPPORT=OFF" bash depthai-sys/scripts/bui
   if space is tight). 30–60 min on a Jetson Orin (`-j2`, RAM-capped).
 - `DEPTHAI_OPENCV_SUPPORT=OFF` skips the OpenCV/ffmpeg vcpkg build (hours) — this
   ABI needs none of it. depthai-core itself is never patched.
+- The build downloads a pinned RVC4 firmware **snapshot** from
+  `artifacts.luxonis.com`, which Luxonis may prune: keep a copy of
+  `depthai-device-rvc4-fwp-0.0.1+a0654097d56e1d9307a5d72d4fcb083e7ee79d19.tar.xz`
+  (sha256 `09fb24e338cd1a74503f2926525ca415bac406b2e1bab0eada452be49af36daf`). To
+  build from that copy, set `DEPTHAI_DEVICE_RVC4_FWP_PATH=/path/to/it` in the
+  environment; nothing is then downloaded for RVC4.
 - The script copies vcpkg's `libusb-1.0.so` into the prefix (depthai-core's
   `DT_NEEDED` names the unversioned file), so the prefix is self-contained.
 - `pixi run depthai-build` does the same inside a conda env with cmake/ninja/
