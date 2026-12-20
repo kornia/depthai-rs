@@ -41,11 +41,7 @@ fi
 
 # OpenCV: pass DEPTHAI_CMAKE_EXTRA="-D DEPTHAI_OPENCV_SUPPORT=OFF" to skip the vcpkg
 # OpenCV/ffmpeg build (hours on a Jetson); the shim needs none of it.
-# NO patches are applied here: this repo builds depthai-core AS PINNED. A configuration
-# that needs source changes (e.g. DEPTHAI_OPENCV_SUPPORT=OFF, which does not link upstream
-# as of v3.7.1) is the CALLER's choice, so the caller owns the fixes and applies them to
-# the checkout before invoking this script. The real fix is upstreaming them; until then,
-# nothing in this library repo modifies vendored third-party source.
+# NO patches are applied here: this repo builds depthai-core AS PINNED.
 
 echo "[depthai] configuring (Release, shared) ..."
 cmake -S "$SRC" -B "$SRC/build" -G Ninja \

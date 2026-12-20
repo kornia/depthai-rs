@@ -64,10 +64,7 @@ DEPTHAI_CMAKE_EXTRA="-D DEPTHAI_OPENCV_SUPPORT=OFF" bash depthai-sys/scripts/bui
   vcpkg build trees (prune `depthai-sys/vendor/depthai-core/build/vcpkg/buildtrees`
   if space is tight). 30–60 min on a Jetson Orin (`-j2`, RAM-capped).
 - `DEPTHAI_OPENCV_SUPPORT=OFF` skips the OpenCV/ffmpeg vcpkg build (hours) — this
-  ABI needs none of it. Upstream then leaves three `ImageFilters`/`Rectification`
-  symbols undefined inside `libdepthai-core.so`; `csrc/depthai_nocv_stub.cpp`
-  provides weak throwing definitions so it links. depthai-core itself is never
-  patched.
+  ABI needs none of it. depthai-core itself is never patched.
 - The script copies vcpkg's `libusb-1.0.so` into the prefix (depthai-core's
   `DT_NEEDED` names the unversioned file), so the prefix is self-contained.
 - `pixi run depthai-build` does the same inside a conda env with cmake/ninja/
