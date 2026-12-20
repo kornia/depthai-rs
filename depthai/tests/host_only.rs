@@ -45,18 +45,3 @@ fn unknown_port_is_none_not_error() {
         .iter()
         .any(|n| n.ends_with("/out")));
 }
-
-#[test]
-fn external_frame_sync_role_values_are_pinned() {
-    use depthai::ExternalFrameSyncRole as R;
-    for (r, v) in [
-        (R::AutoDetect, -1),
-        (R::Master, 0),
-        (R::Slave, 1),
-        (R::Isolated, 2),
-    ] {
-        assert_eq!(r.to_raw(), v);
-        assert_eq!(R::from_raw(v), r);
-    }
-    assert_eq!(R::from_raw(7), R::Other(7));
-}

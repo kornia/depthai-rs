@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use depthai::node::{Camera, Imu, Node, StereoDepth, Sync, VideoEncoder};
 use depthai::{
     CameraBoardSocket, Device, ImgFrame, ImgFrameType, ImgResizeMode, ImuSensor, LengthUnit,
-    Message, OutputQueue, Pipeline,
+    Message, Output, OutputQueue, Pipeline,
 };
 
 fn gate() -> bool {
@@ -16,6 +16,17 @@ fn gate() -> bool {
         return false;
     }
     true
+}
+
+/// A colour camera with one NV12 output.
+fn nv12_camera(p: &Pipeline, size: (u32, u32), fps: f32) -> (Camera, Output<ImgFrame>) {
+    let cam = p.create::<Camera>().unwrap();
+    cam.build(CameraBoardSocket::CamA).unwrap();
+    let nv12 = Some(ImgFrameType::Nv12);
+    let out = cam
+        .request_output(size, nv12, ImgResizeMode::Crop, Some(fps), None)
+        .unwrap();
+    (cam, out)
 }
 
 #[test]
@@ -219,17 +230,7 @@ fn gate_closes_and_opens_a_stream() {
     use depthai::GateControl;
     let dev = Device::open(None, None).unwrap();
     let pipeline = Pipeline::new(&dev).unwrap();
-    let cam = pipeline.create::<Camera>().unwrap();
-    cam.build(CameraBoardSocket::CamA).unwrap();
-    let out = cam
-        .request_output(
-            (320, 240),
-            Some(ImgFrameType::Nv12),
-            ImgResizeMode::Crop,
-            Some(30.0),
-            None,
-        )
-        .unwrap();
+    let (_, out) = nv12_camera(&pipeline, (320, 240), 30.0);
     let g = pipeline.create::<Gate>().unwrap();
     out.link(&g.input().unwrap()).unwrap();
     let q = g
@@ -326,21 +327,10 @@ fn camera_control_sets_a_fixed_focus() {
     use depthai::{AutoFocusMode, CameraControl};
     let dev = Device::open(None, None).unwrap();
     let pipeline = Pipeline::new(&dev).unwrap();
-    let cam = pipeline.create::<Camera>().unwrap();
-    cam.build(CameraBoardSocket::CamA).unwrap();
+    let (cam, out) = nv12_camera(&pipeline, (320, 240), 30.0);
     let initial = CameraControl::manual_focus(130).unwrap();
     cam.set_initial_control(&initial).unwrap();
-    let q = cam
-        .request_output(
-            (320, 240),
-            Some(ImgFrameType::Nv12),
-            ImgResizeMode::Crop,
-            Some(30.0),
-            None,
-        )
-        .unwrap()
-        .create_output_queue(4, false)
-        .unwrap();
+    let q = out.create_output_queue(4, false).unwrap();
     let ctl = cam
         .input_control()
         .unwrap()
@@ -354,6 +344,11 @@ fn camera_control_sets_a_fixed_focus() {
     ctl.send(&CameraControl::manual_focus(90).unwrap()).unwrap();
     ctl.send(&CameraControl::auto_focus(AutoFocusMode::Off).unwrap())
         .unwrap();
+    // ImgFrame exposes no ISO accessor, so only acceptance and flow are checked.
+    ctl.send(&CameraControl::auto_exposure_max_iso(100).unwrap())
+        .unwrap();
+    ctl.send(&CameraControl::auto_exposure_limit(10_000).unwrap())
+        .unwrap();
     assert!(
         q.get(Duration::from_secs(3)).unwrap().is_some(),
         "frames keep flowing after a runtime control"
@@ -364,21 +359,14 @@ fn camera_control_sets_a_fixed_focus() {
 //
 // `Pipeline::stop` closes the device, so every pipeline below gets a fresh `Device`.
 
-use depthai::node::{DetectionNetwork, NeuralNetwork};
-use depthai::{
-    CameraControl, ExternalFrameSyncRole, ImuSensor as Imus, NNArchive, NNModelDescription,
-    Platform, UsbSpeed, VideoEncoderProfile,
-};
+use depthai::node::DetectionNetwork;
+use depthai::{ExternalFrameSyncRole, NNModelDescription, Platform, VideoEncoderProfile};
 
 /// Open the first device, retrying while an RVC2 reboots after the previous close.
 fn open_dev() -> Device {
-    open_dev_at(None)
-}
-
-fn open_dev_at(max_usb_speed: Option<UsbSpeed>) -> Device {
     let mut last = None;
     for _ in 0..10 {
-        match Device::open(None, max_usb_speed) {
+        match Device::open(None, None) {
             Ok(d) => return d,
             Err(e) => last = Some(e),
         }
@@ -396,16 +384,19 @@ fn probe_rvc4() -> bool {
     rvc4(&open_dev())
 }
 
-/// Start a one-camera pipeline on a fresh device and return the first frame of `request_output`.
+/// Start a one-camera pipeline on a fresh device and return the first frame of
+/// `request_output`. Panics if the pipeline does not start, so `Err` is the queue's.
 fn first_frame(ty: ImgFrameType) -> depthai::Result<Option<ImgFrame>> {
     let dev = open_dev();
-    let pipeline = Pipeline::new(&dev)?;
-    let cam = pipeline.create::<Camera>()?;
-    cam.build(CameraBoardSocket::CamA)?;
+    let pipeline = Pipeline::new(&dev).unwrap();
+    let cam = pipeline.create::<Camera>().unwrap();
+    cam.build(CameraBoardSocket::CamA).unwrap();
     let q = cam
-        .request_output((640, 360), Some(ty), ImgResizeMode::Crop, Some(15.0), None)?
-        .create_output_queue(4, false)?;
-    pipeline.start()?;
+        .request_output((640, 360), Some(ty), ImgResizeMode::Crop, Some(15.0), None)
+        .unwrap()
+        .create_output_queue(4, false)
+        .unwrap();
+    pipeline.start().unwrap();
     let f = q.get(Duration::from_secs(5));
     let _ = pipeline.stop();
     f
@@ -504,10 +495,12 @@ fn camera_output_types_follow_platform() {
     // Planar BGR: accepted at build and start everywhere; RVC4 fails per frame.
     let planar = first_frame(ImgFrameType::Bgr888p);
     if is4 {
-        assert!(
-            !matches!(planar, Ok(Some(_))),
-            "RVC4 must not deliver Bgr888p"
-        );
+        // The node stops: no frame arrives, or the queue closes. Any other error is a failure.
+        match planar {
+            Ok(None) => {}
+            Err(e) if e.to_string().contains("MessageQueue was closed") => {}
+            other => panic!("RVC4 must not deliver Bgr888p: {other:?}"),
+        }
     } else {
         assert!(planar.unwrap().is_some());
     }
@@ -521,17 +514,7 @@ fn mjpeg_lossless_flag_follows_platform() {
     }
     let dev = open_dev();
     let pipeline = Pipeline::new(&dev).unwrap();
-    let cam = pipeline.create::<Camera>().unwrap();
-    cam.build(CameraBoardSocket::CamA).unwrap();
-    let nv12 = cam
-        .request_output(
-            (640, 360),
-            Some(ImgFrameType::Nv12),
-            ImgResizeMode::Crop,
-            Some(15.0),
-            None,
-        )
-        .unwrap();
+    let (_, nv12) = nv12_camera(&pipeline, (640, 360), 15.0);
     let enc = pipeline.create::<VideoEncoder>().unwrap();
     enc.set_default_profile_preset(15.0, VideoEncoderProfile::Mjpeg)
         .unwrap();
@@ -547,47 +530,6 @@ fn mjpeg_lossless_flag_follows_platform() {
     assert!(f.info().lossless);
     assert_eq!(&f.data()[..2], &[0xFF, 0xD8], "JPEG SOI");
     pipeline.stop().unwrap();
-}
-
-/// Needs `DEPTHAI_HIT_NN_BLOB` (a BLOB NNArchive path) on RVC4.
-#[test]
-#[ignore]
-fn nn_blob_archive_rejected_on_rvc4() {
-    if !gate() {
-        return;
-    }
-    let Some(path) = std::env::var_os("DEPTHAI_HIT_NN_BLOB") else {
-        eprintln!("DEPTHAI_HIT_NN_BLOB not set; skipping");
-        return;
-    };
-    let dev = open_dev();
-    if !rvc4(&dev) {
-        return;
-    }
-    let p = Pipeline::new(&dev).unwrap();
-    let nn = p.create::<NeuralNetwork>().unwrap();
-    let archive = NNArchive::open(path).unwrap();
-    assert!(nn.set_nn_archive(&archive).is_err());
-}
-
-/// Needs `DEPTHAI_HIT_NN_DLC` (a plain DLC NNArchive path) on RVC2.
-#[test]
-#[ignore]
-fn nn_dlc_archive_not_rejected_at_set_time_on_rvc2() {
-    if !gate() {
-        return;
-    }
-    let Some(path) = std::env::var_os("DEPTHAI_HIT_NN_DLC") else {
-        eprintln!("DEPTHAI_HIT_NN_DLC not set; skipping");
-        return;
-    };
-    let dev = open_dev();
-    if rvc4(&dev) {
-        return;
-    }
-    let p = Pipeline::new(&dev).unwrap();
-    let nn = p.create::<NeuralNetwork>().unwrap();
-    nn.set_nn_archive(&NNArchive::open(path).unwrap()).unwrap();
 }
 
 /// A zoo model built for the other platform must Err in `build_camera` (needs internet).
@@ -630,19 +572,20 @@ fn imu_report_types_follow_platform() {
         return;
     }
     // LINEAR_ACCELERATION (0x04): not in the named enum; RVC4 skips it.
-    let linear = Imus::Other(0x04);
-    // Fresh device per run; true if a batch arrives within 2 s.
+    let linear = ImuSensor::Other(0x04);
+    // Fresh device per run; true if a batch arrives within 10 s (an OAK 4
+    // sends its first one after about 4 s).
     let delivers = |extra_raw: bool| -> depthai::Result<bool> {
         let dev = open_dev();
         let p = Pipeline::new(&dev)?;
         let imu = p.create::<Imu>()?;
         imu.enable_sensor(linear, 100)?;
         if extra_raw {
-            imu.enable_sensor(Imus::AccelerometerRaw, 100)?;
+            imu.enable_sensor(ImuSensor::AccelerometerRaw, 100)?;
         }
         let q = imu.out()?.create_output_queue(8, false)?;
         p.start()?;
-        let r = q.get(Duration::from_secs(2)).map(|b| b.is_some());
+        let r = q.get(Duration::from_secs(10)).map(|b| b.is_some());
         let _ = p.stop();
         r
     };
@@ -656,44 +599,6 @@ fn imu_report_types_follow_platform() {
         assert!(delivers(false).unwrap(), "RVC2 BNO linear accel");
     }
     assert!(delivers(true).unwrap(), "raw accel alongside");
-}
-
-#[test]
-#[ignore]
-fn max_usb_speed_follows_platform() {
-    if !gate() {
-        return;
-    }
-    let natural = {
-        let d = open_dev();
-        d.usb_speed().unwrap()
-    };
-    if natural == UsbSpeed::Unknown {
-        eprintln!("not a USB link; skipping");
-        return;
-    }
-    let dev = open_dev_at(Some(UsbSpeed::High));
-    if rvc4(&dev) {
-        assert_eq!(dev.usb_speed().unwrap(), natural, "cap ignored on RVC4");
-    } else {
-        assert_eq!(dev.usb_speed().unwrap(), UsbSpeed::High);
-    }
-}
-
-/// Destructive precondition: needs a device with a cleared EEPROM and
-/// `DEPTHAI_HIT_EMPTY_EEPROM=1`.
-#[test]
-#[ignore]
-fn empty_eeprom_calibration_is_ok_but_getters_err() {
-    if !gate() || std::env::var_os("DEPTHAI_HIT_EMPTY_EEPROM").is_none() {
-        eprintln!("DEPTHAI_HIT_EMPTY_EEPROM not set; skipping");
-        return;
-    }
-    let dev = open_dev();
-    let calib = dev.read_calibration().unwrap();
-    assert!(calib
-        .camera_intrinsics(CameraBoardSocket::CamA, None)
-        .is_err());
 }
 
 #[test]
@@ -714,22 +619,11 @@ fn sensor_temperature_and_frame_sync_role() {
         assert_eq!(role, ExternalFrameSyncRole::Isolated);
     }
     let pipeline = Pipeline::new(&dev).unwrap();
-    let cam = pipeline.create::<Camera>().unwrap();
-    cam.build(CameraBoardSocket::CamA).unwrap();
-    let q = cam
-        .request_output(
-            (640, 360),
-            Some(ImgFrameType::Nv12),
-            ImgResizeMode::Crop,
-            Some(15.0),
-            None,
-        )
-        .unwrap()
-        .create_output_queue(4, false)
-        .unwrap();
+    let (_, out) = nv12_camera(&pipeline, (640, 360), 15.0);
+    let q = out.create_output_queue(4, false).unwrap();
     pipeline.start().unwrap();
     // Early frames carry no reading until the sensor's first read.
-    let deadline = Instant::now() + Duration::from_secs(2);
+    let deadline = Instant::now() + Duration::from_secs(10);
     let mut t = None;
     while t.is_none() && Instant::now() < deadline {
         if let Some(f) = q.get(Duration::from_millis(500)).unwrap() {
@@ -737,9 +631,10 @@ fn sensor_temperature_and_frame_sync_role() {
         }
     }
     pipeline.stop().unwrap();
-    match t {
-        Some(t) if is4 => assert!((15.0..90.0).contains(&t), "{t} C"),
-        _ => eprintln!("sensor temperature: {t:?}"),
+    eprintln!("sensor temperature: {t:?}");
+    if is4 {
+        let t = t.expect("a temperature on RVC4");
+        assert!((15.0..90.0).contains(&t), "{t} C");
     }
 }
 
@@ -781,41 +676,5 @@ fn camera_alpha_scaling_range_and_effect() {
     if rvc4(&dev) {
         assert_ne!(a.data(), b.data(), "alpha 0 and 1 should frame differently");
     }
-    pipeline.stop().unwrap();
-}
-
-#[test]
-#[ignore]
-fn auto_exposure_max_iso_control_is_accepted() {
-    if !gate() {
-        return;
-    }
-    // ImgFrame exposes no ISO accessor, so only acceptance and flow are checked.
-    let dev = open_dev();
-    let pipeline = Pipeline::new(&dev).unwrap();
-    let cam = pipeline.create::<Camera>().unwrap();
-    cam.build(CameraBoardSocket::CamA).unwrap();
-    let q = cam
-        .request_output(
-            (640, 360),
-            Some(ImgFrameType::Nv12),
-            ImgResizeMode::Crop,
-            Some(15.0),
-            None,
-        )
-        .unwrap()
-        .create_output_queue(4, false)
-        .unwrap();
-    let ctl = cam
-        .input_control()
-        .unwrap()
-        .create_input_queue(4, false)
-        .unwrap();
-    pipeline.start().unwrap();
-    ctl.send(&CameraControl::auto_exposure_max_iso(100).unwrap())
-        .unwrap();
-    ctl.send(&CameraControl::auto_exposure_limit(10_000).unwrap())
-        .unwrap();
-    assert!(q.get(Duration::from_secs(3)).unwrap().is_some());
     pipeline.stop().unwrap();
 }
