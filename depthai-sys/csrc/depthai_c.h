@@ -479,6 +479,7 @@ int dai_pipeline_create_imu(dai_pipeline* p, dai_node** out);
 int dai_pipeline_create_gate(dai_pipeline* p, dai_node** out);
 int dai_pipeline_create_neural_network(dai_pipeline* p, dai_node** out);
 int dai_pipeline_create_detection_network(dai_pipeline* p, dai_node** out);
+int dai_pipeline_create_rfdetr_parser(dai_pipeline* p, dai_node** out);
 
 /* ------------------------------------------------------------------------- */
 /* Node (common)                                                              */
@@ -617,6 +618,14 @@ int dai_detection_network_passthrough(dai_node* dn, dai_output** out);
 int dai_detection_network_classes(dai_node* dn, char** out);
 
 /* ------------------------------------------------------------------------- */
+/* RFDETRParser (dai::beta::node)                                             */
+/* ------------------------------------------------------------------------- */
+/* RFDETRParser::build(nnInput, model): the NNArchive arm of the Model variant. */
+int dai_rfdetr_parser_build_output(dai_node* parser, dai_output* nn_out, const dai_nn_archive* archive);
+int dai_rfdetr_parser_set_confidence_threshold(dai_node* parser, float threshold);
+/* ports: inputs "input" (NNData), "inputConfig"; output "out" (ImgDetections) */
+
+/* ------------------------------------------------------------------------- */
 /* IMU                                                                        */
 /* ------------------------------------------------------------------------- */
 int dai_imu_enable_sensor(dai_node* imu, int32_t sensor, uint32_t report_rate_hz);
@@ -694,6 +703,10 @@ int dai_nn_data_tensors(const dai_msg* m, dai_tensor_info* out, size_t cap, size
 int dai_nn_data_tensor_info(const dai_msg* m, const char* name, dai_tensor_info* out);
 /* ImgDetections::detections: copies up to `cap`, reports the total in *n. */
 int dai_img_detections(const dai_msg* m, dai_img_detection* out, size_t cap, size_t* n);
+/* ImgDetections::getSegmentationMaskWidth() / ...Height(): 0 without a mask. The mask
+ * itself is the message buffer (dai_msg_data). */
+int dai_img_detections_get_segmentation_mask_width(const dai_msg* m, size_t* out);
+int dai_img_detections_get_segmentation_mask_height(const dai_msg* m, size_t* out);
 /* MessageGroup */
 int dai_msg_group_get(const dai_msg* g, const char* name, dai_msg** out); /* 1 / 0 absent / -1 */
 int dai_msg_group_num_messages(const dai_msg* g, int64_t* out);

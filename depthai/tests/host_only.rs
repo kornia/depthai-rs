@@ -1,10 +1,10 @@
 //! Graph-construction tests that need depthai-core but NO camera
-//! (`Pipeline::host_only()`). Only host-capable nodes (Sync) can be created
+//! (`Pipeline::host_only()`). Only host-capable nodes (Sync, RfdetrParser) can be created
 //! there — depthai refuses device nodes on a host-only pipeline, so the device
 //! nodes' port names are pinned in `hit.rs` instead. These skip themselves when
 //! the crate was built with `DEPTHAI_SYS_SKIP_NATIVE=1` (every call errors then).
 
-use depthai::node::{Node, Sync};
+use depthai::node::{Node, RfdetrParser, Sync};
 use depthai::Pipeline;
 
 fn host_pipeline() -> Option<Pipeline> {
@@ -44,4 +44,13 @@ fn unknown_port_is_none_not_error() {
         .unwrap()
         .iter()
         .any(|n| n.ends_with("/out")));
+}
+
+#[test]
+fn rfdetr_parser_has_its_out_port() {
+    let Some(p) = host_pipeline() else { return };
+    let parser = p.create::<RfdetrParser>().unwrap();
+    assert_eq!(parser.type_name().unwrap(), "RFDETRParser");
+    parser.set_confidence_threshold(0.4).unwrap();
+    assert_eq!(parser.out().unwrap().name().unwrap(), "out");
 }

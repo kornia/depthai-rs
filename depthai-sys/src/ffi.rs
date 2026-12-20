@@ -101,6 +101,10 @@ extern "C" {
         p: *mut dai_pipeline,
         out: *mut *mut dai_node,
     ) -> c_int;
+    pub fn dai_pipeline_create_rfdetr_parser(
+        p: *mut dai_pipeline,
+        out: *mut *mut dai_node,
+    ) -> c_int;
     pub fn dai_node_release(n: *mut dai_node);
     pub fn dai_node_id(n: *const dai_node, out: *mut i64) -> c_int;
     pub fn dai_node_type_name(n: *const dai_node, out: *mut *const c_char) -> c_int;
@@ -254,6 +258,15 @@ extern "C" {
     pub fn dai_detection_network_passthrough(dn: *mut dai_node, out: *mut *mut dai_output)
         -> c_int;
     pub fn dai_detection_network_classes(dn: *mut dai_node, out: *mut *mut c_char) -> c_int;
+    pub fn dai_rfdetr_parser_build_output(
+        parser: *mut dai_node,
+        nn_out: *mut dai_output,
+        archive: *const dai_nn_archive,
+    ) -> c_int;
+    pub fn dai_rfdetr_parser_set_confidence_threshold(
+        parser: *mut dai_node,
+        threshold: f32,
+    ) -> c_int;
     pub fn dai_imu_enable_sensor(imu: *mut dai_node, sensor: i32, report_rate_hz: u32) -> c_int;
     pub fn dai_imu_set_batch_report_threshold(imu: *mut dai_node, n: i32) -> c_int;
     pub fn dai_imu_set_max_batch_reports(imu: *mut dai_node, n: i32) -> c_int;
@@ -319,6 +332,14 @@ extern "C" {
         out: *mut dai_img_detection,
         cap: usize,
         n: *mut usize,
+    ) -> c_int;
+    pub fn dai_img_detections_get_segmentation_mask_width(
+        m: *const dai_msg,
+        out: *mut usize,
+    ) -> c_int;
+    pub fn dai_img_detections_get_segmentation_mask_height(
+        m: *const dai_msg,
+        out: *mut usize,
     ) -> c_int;
     pub fn dai_msg_group_get(
         g: *const dai_msg,

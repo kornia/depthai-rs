@@ -28,6 +28,7 @@
 // umbrella pulls in every node, and some (ImageFilters, Rectification) carry
 // inline code referencing symbols a DEPTHAI_OPENCV_SUPPORT=OFF build never
 // compiles, which surfaces as undefined vtables at link time.
+#include "depthai/beta/node/RFDETRParser.hpp"
 #include "depthai/build/version.hpp"
 #include "depthai/device/CalibrationHandler.hpp"
 #include "depthai/device/Device.hpp"
@@ -449,6 +450,7 @@ static void fill_vec_report(dai_imu_vec_report& out, const dai::IMUReport& r, fl
 
 // NeuralNetwork and DetectionNetwork share the build() overloads (DetectionNetwork::Model
 // is NeuralNetwork::Model); the templates are the one body behind both C mirrors.
+// RFDETRParser's build(output, archive) goes through nn_build_output too.
 template <class Net>
 static int nn_build_camera(
     const char* what, dai_node* nn, dai_node* camera, const dai_nn_model_description* desc, float fps, int32_t resize_mode) {
@@ -790,6 +792,7 @@ int dai_gate_set_initial_config(dai_node* g, const dai_msg* control) {
 }
 DAI_CREATE_NODE(dai_pipeline_create_neural_network, dai::node::NeuralNetwork)
 DAI_CREATE_NODE(dai_pipeline_create_detection_network, dai::node::DetectionNetwork)
+DAI_CREATE_NODE(dai_pipeline_create_rfdetr_parser, dai::beta::node::RFDETRParser)
 
 // ---------------------------------------------------------------------------
 // Node (common)
@@ -1224,6 +1227,20 @@ int dai_detection_network_classes(dai_node* dn, char** out) {
 }
 
 // ---------------------------------------------------------------------------
+// RFDETRParser
+// ---------------------------------------------------------------------------
+int dai_rfdetr_parser_build_output(dai_node* parser, dai_output* nn_out, const dai_nn_archive* archive) {
+    return nn_build_output<dai::beta::node::RFDETRParser>("RFDETRParser", parser, nn_out, archive);
+}
+int dai_rfdetr_parser_set_confidence_threshold(dai_node* parser, float threshold) {
+    DAI_GUARD(dai_rfdetr_parser_set_confidence_threshold, {
+        DAI_LOCK_GRAPH;
+        node_as<dai::beta::node::RFDETRParser>(parser, "RFDETRParser")->setConfidenceThreshold(threshold);
+        return DAI_OK;
+    })
+}
+
+// ---------------------------------------------------------------------------
 // IMU
 // ---------------------------------------------------------------------------
 int dai_imu_enable_sensor(dai_node* imu, int32_t sensor, uint32_t report_rate_hz) {
@@ -1538,6 +1555,20 @@ int dai_img_detections(const dai_msg* m, dai_img_detection* out, size_t cap, siz
             o.ymax = d.ymax;
             copy_fixed(o.label_name, sizeof(o.label_name), d.labelName);
         }
+        return DAI_OK;
+    })
+}
+int dai_img_detections_get_segmentation_mask_width(const dai_msg* m, size_t* out) {
+    DAI_REQUIRE(out, "null out pointer");
+    DAI_GUARD(dai_img_detections_get_segmentation_mask_width, {
+        *out = msg_as<dai::ImgDetections>(m, "ImgDetections")->getSegmentationMaskWidth();
+        return DAI_OK;
+    })
+}
+int dai_img_detections_get_segmentation_mask_height(const dai_msg* m, size_t* out) {
+    DAI_REQUIRE(out, "null out pointer");
+    DAI_GUARD(dai_img_detections_get_segmentation_mask_height, {
+        *out = msg_as<dai::ImgDetections>(m, "ImgDetections")->getSegmentationMaskHeight();
         return DAI_OK;
     })
 }
