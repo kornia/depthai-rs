@@ -100,8 +100,11 @@ fn stereo_sync_delivers_synced_pairs() {
         let l: ImgFrame = g.get("left").unwrap().unwrap();
         let r: ImgFrame = g.get("right").unwrap().unwrap();
         assert_eq!(l.img_type(), ImgFrameType::Gray8);
-        assert_eq!(l.data().len(), 640 * 400);
-        assert_eq!(r.data().len(), 640 * 400);
+        // RVC4 pads the buffer past the last row.
+        for eye in [&l, &r] {
+            assert_eq!((eye.width(), eye.height()), (640, 400));
+            assert!(eye.data().len() >= (eye.stride() * eye.height()) as usize);
+        }
         assert!(g.is_synced(Duration::from_millis(16)).unwrap());
         let now = depthai::steady_now().unwrap();
         assert!(l.timestamp() <= now, "frame timestamp in the future");
@@ -124,7 +127,7 @@ fn stereo_sync_delivers_synced_pairs() {
     assert!(got >= 10, "only {got} pairs");
     // A retained frame stays readable after many later polls.
     let r = retained.unwrap();
-    assert_eq!(r.data().len(), 640 * 400);
+    assert!(r.data().len() >= 640 * 400);
     pipeline.stop().unwrap();
 }
 

@@ -64,7 +64,8 @@ impl ImgFrame {
     }
 
     /// The pixel (or bitstream) bytes, zero-copy. Layout depends on
-    /// [`img_type`](Self::img_type) and [`stride`](Self::stride).
+    /// [`img_type`](Self::img_type) and [`stride`](Self::stride). RVC4 pads the buffer past the
+    /// last row, so it can be longer than the image.
     pub fn data(&self) -> &[u8] {
         self.any.data()
     }
