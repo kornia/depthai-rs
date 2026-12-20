@@ -10,6 +10,14 @@ Rust and no `bindgen`/`autocxx`/`cxx` at build time.
 
 Pinned depthai-core: **v3.13.0**.
 
+| depthai-rs | depthai-core | Tested on hardware |
+|---|---|---|
+| **v0.2.x** | v3.13.0 | OAK 4 (RVC4) only. RVC2 not tested yet. |
+| v0.1.x (last: `v0.1.1`) | v3.7.1 | RVC2 |
+
+For RVC2 devices (OAK-D family) in production, pin `tag = "v0.1.1"` until v0.2 is
+tested on RVC2.
+
 `depthai-sys` is **raw**: one C function per depthai-core member, named after
 it; `std::optional`/overloads collapse into sentinels that select the C++
 default. The wrapper is deliberately **faithful and unopinionated**: it does not read
