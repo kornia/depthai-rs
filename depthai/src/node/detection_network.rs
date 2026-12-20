@@ -43,8 +43,8 @@ impl DetectionNetwork {
     }
 
     /// `DetectionNetwork::build(output, archive)`: link `output` into `input` and load `archive`.
-    /// BLOB/SUPERBLOB archives throw on RVC4; a plain DLC archive on RVC2 is not rejected
-    /// here (outcome device-side), one with runtime dependencies is.
+    /// Platform limits on the archive: see
+    /// [`NeuralNetwork::set_nn_archive`](crate::node::NeuralNetwork::set_nn_archive).
     pub fn build_output<M: Message>(&self, output: &Output<M>, archive: &NNArchive) -> Result<()> {
         build_output(
             &self.0,

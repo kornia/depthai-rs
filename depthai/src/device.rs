@@ -38,8 +38,6 @@ impl Drop for DeviceInner {
 /// A connected OAK device. Cloning shares the same connection (like copying a
 /// `std::shared_ptr<dai::Device>` in C++); the connection closes when the last
 /// clone — and every [`Pipeline`](crate::Pipeline) built on it — is dropped.
-///
-/// An RVC2 PoE reopen after a killed host takes ~9 s.
 #[derive(Clone, Debug)]
 pub struct Device {
     inner: Arc<DeviceInner>,
@@ -90,8 +88,7 @@ impl Device {
         Ok(raw.iter().map(DeviceInfo::from_raw).collect())
     }
 
-    /// Close the connection now (also happens when the last clone drops). See the
-    /// type docs for reopen timing.
+    /// Close the connection now (also happens when the last clone drops).
     pub fn close(&self) -> Result<()> {
         check(unsafe { sys::dai_device_close(self.raw()) })
     }
@@ -270,7 +267,7 @@ pub fn steady_now() -> Result<Duration> {
     out_val(|ns| unsafe { sys::dai_steady_clock_now_ns(ns) }).map(duration_from_ns)
 }
 
-/// depthai-core's version string (e.g. `3.7.1`).
+/// depthai-core's version string (e.g. `3.13.0`).
 pub fn build_version() -> String {
     unsafe { crate::error::static_string(sys::dai_build_version()) }
 }

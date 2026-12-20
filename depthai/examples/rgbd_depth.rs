@@ -1,5 +1,6 @@
 //! Colour (RGB888i) + StereoDepth aligned to it + on-device H.264, each on its
-//! own queue. Prints per-stream counts for 5 s.
+//! own queue. Prints per-stream counts for 5 s. On RVC4 the depth is not aligned
+//! to the colour: `StereoDepth` cannot do it there.
 //!
 //! `cargo run --example rgbd_depth [-- <device-id-or-ip>]`
 
@@ -51,9 +52,9 @@ fn main() -> depthai::Result<()> {
         right
             .request_output((640, 400), None, ImgResizeMode::Crop, Some(fps), None)?
             .link(&stereo.right()?)?;
-        rgb_out.link(&stereo.input_align_to()?)?;
-        // setOutputSize is not supported on RVC4.
+        // Neither inputAlignTo nor setOutputSize is supported on RVC4.
         if dev.platform()? != depthai::Platform::Rvc4 {
+            rgb_out.link(&stereo.input_align_to()?)?;
             stereo.set_output_size(w / 2, h / 2)?;
         }
         Some(stereo.depth()?.create_output_queue(4, false)?)

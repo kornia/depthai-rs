@@ -56,7 +56,9 @@ impl Camera {
     }
 
     /// `initialControl`: the camera's controls when the pipeline starts, e.g. a
-    /// fixed focus with autofocus off. Copied; set before `Pipeline::start`.
+    /// fixed focus with autofocus off. Copied; set before `Pipeline::start`. A second call
+    /// replaces the first control; send further ones through
+    /// [`input_control`](Self::input_control).
     pub fn set_initial_control(&self, control: &CameraControl) -> Result<()> {
         check(unsafe { sys::dai_camera_set_initial_control(self.0.raw(), control.as_any().raw()) })
     }

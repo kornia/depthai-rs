@@ -22,7 +22,8 @@ impl StereoDepth {
         self.0.input_required("right")
     }
     /// Feed a stream here to align the depth output to *that output's* grid
-    /// (same crop/size/intrinsics), not just to its socket.
+    /// (same crop/size/intrinsics), not just to its socket. Not supported on RVC4 (the
+    /// node fails on the device after `start()`); align on the host.
     pub fn input_align_to(&self) -> Result<Input> {
         self.0.input_required("inputAlignTo")
     }
@@ -77,7 +78,7 @@ impl StereoDepth {
             sys::dai_stereo_depth_set_output_size(self.0.raw(), width as i32, height as i32)
         })
     }
-    /// No effect on RVC4 (`depthAlignCamera` is never read there); use the Align node.
+    /// Not supported on RVC4 (`depthAlignCamera` is never read there); align on the host.
     pub fn set_depth_align(&self, socket: CameraBoardSocket) -> Result<()> {
         check(unsafe {
             sys::dai_stereo_depth_set_depth_align_socket(self.0.raw(), socket.to_raw())
