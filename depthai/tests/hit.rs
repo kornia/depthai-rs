@@ -681,3 +681,49 @@ fn camera_alpha_scaling_range_and_effect() {
     }
     pipeline.stop().unwrap();
 }
+
+/// RF-DETR segmentation parsed on the device. `DEPTHAI_RFDETR_ARCHIVE` names the RVC4 archive.
+#[test]
+#[ignore]
+fn rfdetr_parser_gives_a_mask() {
+    if !gate() {
+        return;
+    }
+    let Some(archive) = std::env::var_os("DEPTHAI_RFDETR_ARCHIVE") else {
+        eprintln!("DEPTHAI_RFDETR_ARCHIVE not set; skipping");
+        return;
+    };
+    use depthai::node::{NeuralNetwork, RfdetrParser};
+    use depthai::NNArchive;
+    let archive = NNArchive::open(archive).unwrap();
+    let size = archive.input_size(0).unwrap().expect("an input size");
+    let dev = open_dev();
+    let pipeline = Pipeline::new(&dev).unwrap();
+    let cam = pipeline.create::<Camera>().unwrap();
+    cam.build(CameraBoardSocket::CamA).unwrap();
+    let bgr = Some(ImgFrameType::Bgr888i);
+    let frames = cam
+        .request_output(size, bgr, ImgResizeMode::Crop, Some(10.0), Some(false))
+        .unwrap();
+    let nn = pipeline.create::<NeuralNetwork>().unwrap();
+    nn.build_output(&frames, &archive).unwrap();
+    let parser = pipeline.create::<RfdetrParser>().unwrap();
+    parser.build_output(&nn.out().unwrap(), &archive).unwrap();
+    let q = parser.out().unwrap().create_output_queue(2, false).unwrap();
+    pipeline.start().unwrap();
+    let result = q
+        .get(Duration::from_secs(20))
+        .unwrap()
+        .expect("an ImgDetections within 20 s");
+    let mask = (
+        result.segmentation_mask_width().unwrap(),
+        result.segmentation_mask_height().unwrap(),
+    );
+    let found = result.detections().unwrap();
+    eprintln!("mask {mask:?}, {} bytes, {found:?}", result.data().len());
+    assert_eq!(mask, (size.0 as usize, size.1 as usize));
+    assert_eq!(result.data().len(), mask.0 * mask.1);
+    let known = |&p: &u8| p == 255 || usize::from(p) < found.len();
+    assert!(result.data().iter().all(known), "a pixel of no detection");
+    pipeline.stop().unwrap();
+}

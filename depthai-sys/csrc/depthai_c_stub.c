@@ -51,6 +51,7 @@ int dai_pipeline_create_imu(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
 int dai_pipeline_create_gate(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
 int dai_pipeline_create_neural_network(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
 int dai_pipeline_create_detection_network(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
+int dai_pipeline_create_rfdetr_parser(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
 void dai_node_release(dai_node* n) {}
 int dai_node_id(const dai_node* n, int64_t* out) { return DAI_ERR; }
 int dai_node_type_name(const dai_node* n, const char** out) { return DAI_ERR; }
@@ -114,6 +115,8 @@ int dai_detection_network_out(dai_node* dn, dai_output** out) { return DAI_ERR; 
 int dai_detection_network_out_network(dai_node* dn, dai_output** out) { return DAI_ERR; }
 int dai_detection_network_passthrough(dai_node* dn, dai_output** out) { return DAI_ERR; }
 int dai_detection_network_classes(dai_node* dn, char** out) { return DAI_ERR; }
+int dai_rfdetr_parser_build_output(dai_node* parser, dai_output* nn_out, const dai_nn_archive* archive) { return DAI_ERR; }
+int dai_rfdetr_parser_set_confidence_threshold(dai_node* parser, float threshold) { return DAI_ERR; }
 int dai_imu_enable_sensor(dai_node* imu, int32_t sensor, uint32_t report_rate_hz) { return DAI_ERR; }
 int dai_imu_set_batch_report_threshold(dai_node* imu, int32_t n) { return DAI_ERR; }
 int dai_imu_set_max_batch_reports(dai_node* imu, int32_t n) { return DAI_ERR; }
@@ -152,6 +155,8 @@ int dai_camera_control_set_auto_exposure_max_iso(dai_msg* ctrl, uint32_t max_iso
 int dai_nn_data_tensors(const dai_msg* m, dai_tensor_info* out, size_t cap, size_t* n) { return DAI_ERR; }
 int dai_nn_data_tensor_info(const dai_msg* m, const char* name, dai_tensor_info* out) { return DAI_ERR; }
 int dai_img_detections(const dai_msg* m, dai_img_detection* out, size_t cap, size_t* n) { return DAI_ERR; }
+int dai_img_detections_get_segmentation_mask_width(const dai_msg* m, size_t* out) { return DAI_ERR; }
+int dai_img_detections_get_segmentation_mask_height(const dai_msg* m, size_t* out) { return DAI_ERR; }
 int dai_msg_group_get(const dai_msg* g, const char* name, dai_msg** out) { return DAI_ERR; }
 int dai_msg_group_num_messages(const dai_msg* g, int64_t* out) { return DAI_ERR; }
 int dai_msg_group_names(const dai_msg* g, char** out) { return DAI_ERR; }

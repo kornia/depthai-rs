@@ -3,8 +3,8 @@
 //! link only carries video) for a burst after something is seen.
 //!
 //! Model: <https://models.luxonis.com/luxonis/rf-detr-nano-instance-segmentation>
-//! (`luxonis/rfdetr-nano-instance-segmentation:coco-312x312`, RVC4 only). The
-//! zoo ships it with a Python-only parser, so the decode lives here:
+//! (`luxonis/rf-detr-nano-instance-segmentation:coco-312x312`, RVC4 only). This
+//! decodes the tensors by hand; `node::RfdetrParser` does it on the device:
 //!
 //! - `boxes  [1, Q, 4]`      cx, cy, w, h normalised to the input
 //! - `scores [1, Q, 91]`     class logits (sigmoid; index 0 = background)
@@ -23,7 +23,7 @@ use depthai::{
     NNModelDescription, NnData, Pipeline, TensorInfo, VideoEncoderProfile,
 };
 
-const MODEL: &str = "luxonis/rfdetr-nano-instance-segmentation:coco-312x312";
+const MODEL: &str = "luxonis/rf-detr-nano-instance-segmentation:coco-312x312";
 const SCORE_THRESHOLD: f32 = 0.5;
 const MASK_THRESHOLD: f32 = 0.5;
 /// H.264 frames to pass through the gate per detection event.

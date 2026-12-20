@@ -5,7 +5,7 @@ Rust and no `bindgen`/`autocxx`/`cxx` at build time.
 
 | Crate | Role |
 |-------|------|
-| `depthai-sys` | Raw FFI. A hand-written **pure-C shim** (`csrc/depthai_c.h/.cpp`, 161 functions) over depthai-core, compiled by `build.rs`; `links = "depthai-core"`. Enum values and struct layouts are `static_assert`-pinned against the pinned depthai-core tag. |
+| `depthai-sys` | Raw FFI. A hand-written **pure-C shim** (`csrc/depthai_c.h/.cpp`, 166 functions) over depthai-core, compiled by `build.rs`; `links = "depthai-core"`. Enum values and struct layouts are `static_assert`-pinned against the pinned depthai-core tag. |
 | `depthai` | The safe wrapper: `Device`, `Pipeline`, nodes (`Camera`, `Sync`, `StereoDepth`, `VideoEncoder`, `Imu`), typed `Output<M>` / `OutputQueue<M>`, messages (`ImgFrame`, `MessageGroup`, `ImuData`, `EncodedFrame`), `CalibrationHandler`, `DeviceBootloader`. |
 
 Pinned depthai-core: **v3.13.0**.
