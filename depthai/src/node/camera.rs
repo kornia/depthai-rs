@@ -56,7 +56,9 @@ impl Camera {
     }
 
     /// `initialControl`: the camera's controls when the pipeline starts, e.g. a
-    /// fixed focus with autofocus off. Copied; set before `Pipeline::start`.
+    /// fixed focus with autofocus off. Copied; set before `Pipeline::start`. A second call
+    /// replaces the first control; send further ones through
+    /// [`input_control`](Self::input_control).
     pub fn set_initial_control(&self, control: &CameraControl) -> Result<()> {
         check(unsafe { sys::dai_camera_set_initial_control(self.0.raw(), control.as_any().raw()) })
     }
@@ -73,6 +75,10 @@ impl Camera {
     /// Note `undistort = Some(true)` undistorts but never *rectifies* (the
     /// rectifying rotation is identity); a stereo consumer that rectifies on the
     /// host should pass `Some(false)` and correct once, itself.
+    ///
+    /// RVC4 supports only `Nv12`, `Gray8`, `Raw8`, `Rgb888i`, `Bgr888i`: a planar type
+    /// fails per frame on the device, not at `start()`. Sizes must be even there, and
+    /// undistortion is off unless `Some(true)`.
     pub fn request_output(
         &self,
         size: (u32, u32),
@@ -80,6 +86,21 @@ impl Camera {
         resize_mode: ImgResizeMode,
         fps: Option<f32>,
         undistort: Option<bool>,
+    ) -> Result<Output<ImgFrame>> {
+        self.request_output_with_alpha(size, img_type, resize_mode, fps, undistort, None)
+    }
+
+    /// [`request_output`](Self::request_output) plus `alphaScaling`, the undistortion
+    /// crop-vs-FOV trade-off (`None` or NaN = depthai's default). `Some` forces
+    /// undistortion on; depthai throws at the call outside `0.0..=1.0`. Honoured on RVC4.
+    pub fn request_output_with_alpha(
+        &self,
+        size: (u32, u32),
+        img_type: Option<ImgFrameType>,
+        resize_mode: ImgResizeMode,
+        fps: Option<f32>,
+        undistort: Option<bool>,
+        alpha_scaling: Option<f32>,
     ) -> Result<Output<ImgFrame>> {
         let raw = out_handle(|out| unsafe {
             sys::dai_camera_request_output(
@@ -90,6 +111,7 @@ impl Camera {
                 resize_mode.to_raw(),
                 fps.unwrap_or(-1.0),
                 undistort.map_or(-1, |u| u as i32),
+                alpha_scaling.unwrap_or(f32::NAN),
                 out,
             )
         })?;

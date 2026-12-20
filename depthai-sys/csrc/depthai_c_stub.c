@@ -19,13 +19,17 @@ int dai_device_close(dai_device* d) { return DAI_ERR; }
 int dai_device_is_closed(const dai_device* d, int* out) { return DAI_ERR; }
 int dai_device_id(dai_device* d, char** out) { return DAI_ERR; }
 int dai_device_name(dai_device* d, char** out) { return DAI_ERR; }
+int dai_device_product_name(dai_device* d, char** out) { return DAI_ERR; }
 int dai_device_usb_speed(dai_device* d, int32_t* out) { return DAI_ERR; }
 int dai_device_platform(dai_device* d, int32_t* out) { return DAI_ERR; }
 int dai_device_connected_cameras(dai_device* d, int32_t* sockets, size_t cap, size_t* n) { return DAI_ERR; }
 int dai_device_connected_imu(dai_device* d, char** out) { return DAI_ERR; }
+int dai_device_camera_sensor_names(dai_device* d, dai_camera_sensor_name* out, size_t cap, size_t* n) { return DAI_ERR; }
 int dai_device_read_calibration(dai_device* d, dai_calib** out) { return DAI_ERR; }
 int dai_device_set_ir_laser_dot_projector_intensity(dai_device* d, float intensity, int32_t mask, int* out_ok) { return DAI_ERR; }
 int dai_device_set_ir_flood_light_intensity(dai_device* d, float intensity, int32_t mask, int* out_ok) { return DAI_ERR; }
+int dai_device_set_external_frame_sync_role(dai_device* d, int32_t role, int* out_ok, char** out_msg) { return DAI_ERR; }
+int dai_device_get_external_frame_sync_role(dai_device* d, int32_t* out) { return DAI_ERR; }
 int dai_device_all_available(dai_device_info* out, size_t cap, size_t* n) { return DAI_ERR; }
 int dai_bootloader_open(const dai_device_info* info, dai_bootloader** out) { return DAI_ERR; }
 void dai_bootloader_release(dai_bootloader* b) {}
@@ -64,7 +68,7 @@ int dai_input_set_max_size(dai_input* i, uint32_t max_size) { return DAI_ERR; }
 int dai_camera_build(dai_node* cam, int32_t socket, int32_t sensor_w, int32_t sensor_h, float sensor_fps) { return DAI_ERR; }
 int dai_camera_board_socket(const dai_node* cam, int32_t* out) { return DAI_ERR; }
 int dai_camera_set_initial_control(dai_node* cam, const dai_msg* control) { return DAI_ERR; }
-int dai_camera_request_output(dai_node* cam, uint32_t w, uint32_t h, int32_t type, int32_t resize_mode, float fps, int32_t undistort, dai_output** out) { return DAI_ERR; }
+int dai_camera_request_output(dai_node* cam, uint32_t w, uint32_t h, int32_t type, int32_t resize_mode, float fps, int32_t undistort, float alpha_scaling, dai_output** out) { return DAI_ERR; }
 int dai_camera_request_full_resolution_output(dai_node* cam, int32_t type, float fps, int use_highest_resolution, dai_output** out) { return DAI_ERR; }
 int dai_sync_input(dai_node* s, const char* key, dai_input** out) { return DAI_ERR; }
 int dai_sync_set_sync_threshold_ns(dai_node* s, int64_t ns) { return DAI_ERR; }
@@ -134,6 +138,7 @@ int dai_msg_timestamp_ns(const dai_msg* m, int64_t* out) { return DAI_ERR; }
 int dai_msg_timestamp_device_ns(const dai_msg* m, int64_t* out) { return DAI_ERR; }
 int dai_msg_sequence_num(const dai_msg* m, int64_t* out) { return DAI_ERR; }
 int dai_img_frame_get_info(const dai_msg* m, dai_img_frame_info* out) { return DAI_ERR; }
+int dai_img_frame_sensor_temperature(const dai_msg* m, float* out) { return DAI_ERR; }
 int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out) { return DAI_ERR; }
 int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out) { return DAI_ERR; }
 int dai_encoded_frame_get_info(const dai_msg* m, dai_encoded_frame_info* out) { return DAI_ERR; }
@@ -142,6 +147,8 @@ int dai_gate_control_new(int open, int32_t num_messages, int32_t fps, dai_msg** 
 int dai_camera_control_new(dai_msg** out) { return DAI_ERR; }
 int dai_camera_control_set_auto_focus_mode(dai_msg* ctrl, int32_t mode) { return DAI_ERR; }
 int dai_camera_control_set_manual_focus(dai_msg* ctrl, uint8_t lens_position) { return DAI_ERR; }
+int dai_camera_control_set_auto_exposure_limit(dai_msg* ctrl, uint32_t max_exposure_time_us) { return DAI_ERR; }
+int dai_camera_control_set_auto_exposure_max_iso(dai_msg* ctrl, uint32_t max_iso) { return DAI_ERR; }
 int dai_nn_data_tensors(const dai_msg* m, dai_tensor_info* out, size_t cap, size_t* n) { return DAI_ERR; }
 int dai_nn_data_tensor_info(const dai_msg* m, const char* name, dai_tensor_info* out) { return DAI_ERR; }
 int dai_img_detections(const dai_msg* m, dai_img_detection* out, size_t cap, size_t* n) { return DAI_ERR; }

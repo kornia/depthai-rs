@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <climits>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -18,6 +19,8 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -198,6 +201,11 @@ DAI_PIN(dai::Platform::RVC2, DAI_PLATFORM_RVC2);
 DAI_PIN(dai::Platform::RVC3, DAI_PLATFORM_RVC3);
 DAI_PIN(dai::Platform::RVC4, DAI_PLATFORM_RVC4);
 
+DAI_PIN(dai::ExternalFrameSyncRole::AUTO_DETECT, DAI_EXT_FSYNC_AUTO_DETECT);
+DAI_PIN(dai::ExternalFrameSyncRole::MASTER, DAI_EXT_FSYNC_MASTER);
+DAI_PIN(dai::ExternalFrameSyncRole::SLAVE, DAI_EXT_FSYNC_SLAVE);
+DAI_PIN(dai::ExternalFrameSyncRole::ISOLATED, DAI_EXT_FSYNC_ISOLATED);
+
 // POD layout pins (mirrored by size_of tests in depthai-sys/src/lib.rs).
 static_assert(sizeof(dai_device_info) == 152, "dai_device_info layout changed");
 static_assert(sizeof(dai_buffer_info) == 48, "dai_buffer_info layout changed");
@@ -210,6 +218,7 @@ static_assert(offsetof(dai_img_frame_info, exposure_us) == 56, "dai_img_frame_in
 static_assert(offsetof(dai_encoded_frame_info, exposure_us) == 56, "dai_encoded_frame_info layout changed");
 static_assert(sizeof(dai_tensor_info) == 164, "dai_tensor_info layout changed");
 static_assert(sizeof(dai_img_detection) == 88, "dai_img_detection layout changed");
+static_assert(sizeof(dai_camera_sensor_name) == 64, "dai_camera_sensor_name layout changed");
 
 // ---------------------------------------------------------------------------
 // Handle definitions
@@ -554,6 +563,13 @@ int dai_device_name(dai_device* d, char** out) {
         return DAI_OK;
     })
 }
+int dai_device_product_name(dai_device* d, char** out) {
+    DAI_REQUIRE(out, "null out pointer");
+    DAI_GUARD(dai_device_product_name, {
+        *out = dup_string(device_of(d)->getProductName());
+        return DAI_OK;
+    })
+}
 int dai_device_usb_speed(dai_device* d, int32_t* out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_device_usb_speed, {
@@ -585,6 +601,21 @@ int dai_device_connected_imu(dai_device* d, char** out) {
         return DAI_OK;
     })
 }
+int dai_device_camera_sensor_names(dai_device* d, dai_camera_sensor_name* out, size_t cap, size_t* n) {
+    DAI_REQUIRE(n, "null out pointer");
+    DAI_GUARD(dai_device_camera_sensor_names, {
+        auto names = device_of(d)->getCameraSensorNames();
+        *n = names.size();
+        size_t i = 0;
+        for(const auto& entry : names) {
+            if(i >= cap) break;
+            out[i].socket = (int32_t)entry.first;
+            copy_fixed(out[i].name, sizeof(out[i].name), entry.second);
+            ++i;
+        }
+        return DAI_OK;
+    })
+}
 int dai_device_read_calibration(dai_device* d, dai_calib** out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_device_read_calibration, {
@@ -603,6 +634,23 @@ int dai_device_set_ir_flood_light_intensity(dai_device* d, float intensity, int3
     DAI_REQUIRE(out_ok, "null out pointer");
     DAI_GUARD(dai_device_set_ir_flood_light_intensity, {
         *out_ok = device_of(d)->setIrFloodLightIntensity(intensity, mask < 0 ? -1 : (int)mask) ? 1 : 0;
+        return DAI_OK;
+    })
+}
+int dai_device_set_external_frame_sync_role(dai_device* d, int32_t role, int* out_ok, char** out_msg) {
+    DAI_REQUIRE(out_ok && out_msg, "null out pointer");
+    DAI_GUARD(dai_device_set_external_frame_sync_role, {
+        auto res = device_of(d)->setExternalFrameSyncRole((dai::ExternalFrameSyncRole)role);
+        char* msg = dup_string(std::get<1>(res));
+        *out_ok = std::get<0>(res) ? 1 : 0;
+        *out_msg = msg;
+        return DAI_OK;
+    })
+}
+int dai_device_get_external_frame_sync_role(dai_device* d, int32_t* out) {
+    DAI_REQUIRE(out, "null out pointer");
+    DAI_GUARD(dai_device_get_external_frame_sync_role, {
+        *out = (int32_t)device_of(d)->getExternalFrameSyncRole();
         return DAI_OK;
     })
 }
@@ -900,7 +948,7 @@ int dai_camera_board_socket(const dai_node* cam, int32_t* out) {
     })
 }
 int dai_camera_request_output(dai_node* cam, uint32_t w, uint32_t h, int32_t type, int32_t resize_mode, float fps,
-                              int32_t undistort, dai_output** out) {
+                              int32_t undistort, float alpha_scaling, dai_output** out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_camera_request_output, {
         DAI_LOCK_GRAPH;
@@ -910,7 +958,9 @@ int dai_camera_request_output(dai_node* cam, uint32_t w, uint32_t h, int32_t typ
         std::optional<float> f = opt_fps(fps);
         std::optional<bool> und;
         if(undistort >= 0) und = undistort != 0;
-        dai::Node::Output* o = c->requestOutput(std::make_pair(w, h), ty, (dai::ImgResizeMode)resize_mode, f, und);
+        std::optional<float> alpha;
+        if(!std::isnan(alpha_scaling)) alpha = alpha_scaling;
+        dai::Node::Output* o = c->requestOutput(std::make_pair(w, h), ty, (dai::ImgResizeMode)resize_mode, f, und, alpha);
         DAI_REQUIRE(o, "Camera::requestOutput returned null");
         *out = from_output(o);
         return DAI_OK;
@@ -1365,6 +1415,15 @@ int dai_img_frame_get_info(const dai_msg* m, dai_img_frame_info* out) {
         return DAI_OK;
     })
 }
+int dai_img_frame_sensor_temperature(const dai_msg* m, float* out) {
+    DAI_REQUIRE(out, "null out pointer");
+    DAI_GUARD(dai_img_frame_sensor_temperature, {
+        auto t = msg_as<dai::ImgFrame>(m, "ImgFrame")->getSensorTemperature();
+        if(!t) return 0;
+        *out = *t;
+        return 1;
+    })
+}
 int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_img_frame_plane_stride, {
@@ -1505,6 +1564,18 @@ int dai_camera_control_set_auto_focus_mode(dai_msg* ctrl, int32_t mode) {
 int dai_camera_control_set_manual_focus(dai_msg* ctrl, uint8_t lens_position) {
     DAI_GUARD(dai_camera_control_set_manual_focus, {
         msg_as<dai::CameraControl>(ctrl, "CameraControl")->setManualFocus(lens_position);
+        return DAI_OK;
+    })
+}
+int dai_camera_control_set_auto_exposure_limit(dai_msg* ctrl, uint32_t max_exposure_time_us) {
+    DAI_GUARD(dai_camera_control_set_auto_exposure_limit, {
+        msg_as<dai::CameraControl>(ctrl, "CameraControl")->setAutoExposureLimit(max_exposure_time_us);
+        return DAI_OK;
+    })
+}
+int dai_camera_control_set_auto_exposure_max_iso(dai_msg* ctrl, uint32_t max_iso) {
+    DAI_GUARD(dai_camera_control_set_auto_exposure_max_iso, {
+        msg_as<dai::CameraControl>(ctrl, "CameraControl")->setAutoExposureMaxISO(max_iso);
         return DAI_OK;
     })
 }

@@ -9,17 +9,19 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"   # depthai-sys crate root
 VENDOR="$ROOT/vendor"
 SRC="$VENDOR/depthai-core"
 PREFIX="$VENDOR/depthai"
-TAG="v3.7.1"
+TAG="v3.13.0"
+# RVC4 firmware snapshot on artifacts.luxonis.com; must match the tag commit.
+RVC4_FW_VERSION="0.0.1+a0654097d56e1d9307a5d72d4fcb083e7ee79d19"
 
 mkdir -p "$VENDOR"
 
 # Precompiled-once: if the prefix is already installed, do nothing — no clone, no
 # vcpkg, no compile. (DEPTHAI_FORCE=1 to rebuild; `pixi run depthai-unpack` to
 # restore a packaged prefix on a fresh machine instead of building.)
-# The stamp keys the install on the $TAG it was built from: the old guard was "a .so
+# The stamp keys the install on $TAG + $RVC4_FW_VERSION: the old guard was "a .so
 # exists", so a TAG bump silently kept the previous library.
 STAMP="$PREFIX/.build-stamp"
-WANT="$TAG"
+WANT="$TAG $RVC4_FW_VERSION"
 if ls "$PREFIX"/lib/libdepthai-core.so* >/dev/null 2>&1 && [ -z "${DEPTHAI_FORCE:-}" ] \
    && [ "$(cat "$STAMP" 2>/dev/null)" = "$WANT" ]; then
     echo "[depthai] already installed at $PREFIX ($TAG) — skipping"
@@ -39,11 +41,7 @@ fi
 
 # OpenCV: pass DEPTHAI_CMAKE_EXTRA="-D DEPTHAI_OPENCV_SUPPORT=OFF" to skip the vcpkg
 # OpenCV/ffmpeg build (hours on a Jetson); the shim needs none of it.
-# NO patches are applied here: this repo builds depthai-core AS PINNED. A configuration
-# that needs source changes (e.g. DEPTHAI_OPENCV_SUPPORT=OFF, which does not link upstream
-# as of v3.7.1) is the CALLER's choice, so the caller owns the fixes and applies them to
-# the checkout before invoking this script. The real fix is upstreaming them; until then,
-# nothing in this library repo modifies vendored third-party source.
+# NO patches are applied here: this repo builds depthai-core AS PINNED.
 
 echo "[depthai] configuring (Release, shared) ..."
 cmake -S "$SRC" -B "$SRC/build" -G Ninja \
@@ -52,6 +50,8 @@ cmake -S "$SRC" -B "$SRC/build" -G Ninja \
     -D DEPTHAI_BUILD_EXAMPLES=OFF \
     -D DEPTHAI_BUILD_TESTS=OFF \
     -D DEPTHAI_BUILD_DOCS=OFF \
+    -D DEPTHAI_DEVICE_RVC4_VERSION="$RVC4_FW_VERSION" \
+    -D CMAKE_TLS_VERIFY=ON \
     -D CMAKE_INSTALL_PREFIX="$PREFIX" \
     -D CMAKE_INSTALL_RPATH='$ORIGIN' \
     ${DEPTHAI_CMAKE_EXTRA:-}

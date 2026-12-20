@@ -95,6 +95,8 @@ impl Pipeline {
     }
 
     /// Build (if needed), upload and start the pipeline on the device.
+    ///
+    /// `Err` on a link drop during asset transfer, and on RVC4 when an NN model cannot build.
     pub fn start(&self) -> Result<()> {
         check(unsafe { sys::dai_pipeline_start(self.raw()) })
     }

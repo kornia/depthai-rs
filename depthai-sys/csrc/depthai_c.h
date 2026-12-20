@@ -246,6 +246,13 @@ enum {
     DAI_PLATFORM_RVC3 = 1,
     DAI_PLATFORM_RVC4 = 2,
 };
+/* dai::ExternalFrameSyncRole */
+enum {
+    DAI_EXT_FSYNC_AUTO_DETECT = -1,
+    DAI_EXT_FSYNC_MASTER = 0,
+    DAI_EXT_FSYNC_SLAVE = 1,
+    DAI_EXT_FSYNC_ISOLATED = 2,
+};
 
 /* ------------------------------------------------------------------------- */
 /* PODs (sizes pinned on both sides)                                          */
@@ -383,6 +390,12 @@ typedef struct dai_encoded_frame_info {
     uint64_t exposure_us; /* getExposureTime(), us; 0 when the frame carries none */
 } dai_encoded_frame_info; /* sizeof == 64 */
 
+/* One entry of DeviceBase::getCameraSensorNames(). */
+typedef struct dai_camera_sensor_name {
+    int32_t socket; /* dai::CameraBoardSocket */
+    char name[60];  /* NUL-terminated, truncated to fit */
+} dai_camera_sensor_name; /* sizeof == 64 */
+
 /* ------------------------------------------------------------------------- */
 /* Global                                                                     */
 /* ------------------------------------------------------------------------- */
@@ -414,16 +427,24 @@ int dai_device_close(dai_device* d);
 int dai_device_is_closed(const dai_device* d, int* out);
 int dai_device_id(dai_device* d, char** out);
 int dai_device_name(dai_device* d, char** out);
+/* getProductName(): "" when unavailable. */
+int dai_device_product_name(dai_device* d, char** out);
 int dai_device_usb_speed(dai_device* d, int32_t* out);
 int dai_device_platform(dai_device* d, int32_t* out);
 /* Writes up to `cap` sockets; `*n` is the TOTAL count (may exceed cap). */
 int dai_device_connected_cameras(dai_device* d, int32_t* sockets, size_t cap, size_t* n);
 /* Raw firmware string ("" or "NONE" when absent — interpretation is the caller's). */
 int dai_device_connected_imu(dai_device* d, char** out);
+/* getCameraSensorNames(). Writes up to `cap`; `*n` = total. */
+int dai_device_camera_sensor_names(dai_device* d, dai_camera_sensor_name* out, size_t cap, size_t* n);
 int dai_device_read_calibration(dai_device* d, dai_calib** out);
 /* `mask` < 0 = all projectors. `*out_ok` = the bool depthai returns. */
 int dai_device_set_ir_laser_dot_projector_intensity(dai_device* d, float intensity, int32_t mask, int* out_ok);
 int dai_device_set_ir_flood_light_intensity(dai_device* d, float intensity, int32_t mask, int* out_ok);
+/* setExternalFrameSyncRole(role): the returned tuple as `*out_ok` + `*out_msg`
+ * (free with dai_string_free). `role` is a DAI_EXT_FSYNC_* value. */
+int dai_device_set_external_frame_sync_role(dai_device* d, int32_t role, int* out_ok, char** out_msg);
+int dai_device_get_external_frame_sync_role(dai_device* d, int32_t* out);
 /* dai::Device::getAllAvailableDevices(). Writes up to `cap`; `*n` = total. */
 int dai_device_all_available(dai_device_info* out, size_t cap, size_t* n);
 
@@ -495,11 +516,11 @@ int dai_camera_board_socket(const dai_node* cam, int32_t* out);
 /* Camera::initialControl = control (a CameraControl message, copied): the camera's
  * controls (focus, exposure, ...) when the pipeline starts. Set before start. */
 int dai_camera_set_initial_control(dai_node* cam, const dai_msg* control);
-/* Camera::requestOutput(size, type?, resize, fps?, undistort?). `type` < 0,
- * `fps` <= 0 and `undistort` < 0 mean nullopt. The returned output is owned by
- * the node. */
+/* Camera::requestOutput(size, type?, resize, fps?, undistort?, alphaScaling?).
+ * `type` < 0, `fps` <= 0, `undistort` < 0 and `alpha_scaling` NaN mean nullopt.
+ * The returned output is owned by the node. */
 int dai_camera_request_output(dai_node* cam, uint32_t w, uint32_t h, int32_t type, int32_t resize_mode, float fps,
-                              int32_t undistort, dai_output** out);
+                              int32_t undistort, float alpha_scaling, dai_output** out);
 int dai_camera_request_full_resolution_output(dai_node* cam, int32_t type, float fps, int use_highest_resolution,
                                               dai_output** out);
 
@@ -555,7 +576,7 @@ int dai_gate_set_initial_config(dai_node* g, const dai_msg* control);
 /* ------------------------------------------------------------------------- */
 /* getModelFromZoo(desc, useCached, cacheDir, apiKey): downloads (or finds cached)
  * the NNArchive and returns its path. `cache_dir` / `api_key` NULL = defaults
- * (DEPTHAI_ZOO_CACHE_PATH / none). */
+ * (DEPTHAI_ZOO_CACHE_PATH, else getDaiCacheDir()/models / none). */
 int dai_model_zoo_get(const dai_nn_model_description* desc, int use_cached, const char* cache_dir, const char* api_key,
                       char** out_path);
 int dai_nn_archive_open(const char* path, dai_nn_archive** out);
@@ -568,7 +589,7 @@ int dai_nn_archive_input_size(const dai_nn_archive* a, uint32_t index, uint32_t*
 /* ------------------------------------------------------------------------- */
 /* NeuralNetwork::build(camera, model, fps?, resizeMode?): requests the model's
  * input from the camera and links it. `fps` <= 0 = nullopt, `resize_mode` < 0 =
- * the C++ default (CROP). Of the Model variant (NNModelDescription | NNArchive |
+ * the C++ default (the archive's resize mode, else CROP). Of the Model variant (NNModelDescription | NNArchive |
  * path) only the description arm is exposed here; archives go through
  * *_build_output. */
 int dai_neural_network_build_camera(
@@ -644,6 +665,8 @@ int dai_msg_timestamp_device_ns(const dai_msg* m, int64_t* out);
 int dai_msg_sequence_num(const dai_msg* m, int64_t* out);
 /* ImgFrame (DAI_ERR if the message is not one). */
 int dai_img_frame_get_info(const dai_msg* m, dai_img_frame_info* out);
+/* getSensorTemperature(), Celsius: 1 got / 0 empty / -1. */
+int dai_img_frame_sensor_temperature(const dai_msg* m, float* out);
 int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out);
 int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out);
 /* EncodedFrame */
@@ -660,6 +683,10 @@ int dai_camera_control_new(dai_msg** out);
 int dai_camera_control_set_auto_focus_mode(dai_msg* ctrl, int32_t mode);
 /* CameraControl::setManualFocus(lensPosition): 0..255, also switches AF off. */
 int dai_camera_control_set_manual_focus(dai_msg* ctrl, uint8_t lens_position);
+/* CameraControl::setAutoExposureLimit(maxExposureTimeUs). */
+int dai_camera_control_set_auto_exposure_limit(dai_msg* ctrl, uint32_t max_exposure_time_us);
+/* CameraControl::setAutoExposureMaxISO(aeMaxISO). */
+int dai_camera_control_set_auto_exposure_max_iso(dai_msg* ctrl, uint32_t max_iso);
 /* NNData::tensors: copies up to `cap` TensorInfos, reports the total in *n. The
  * tensor bytes live in the message buffer (dai_msg_data) at each `offset`. */
 int dai_nn_data_tensors(const dai_msg* m, dai_tensor_info* out, size_t cap, size_t* n);

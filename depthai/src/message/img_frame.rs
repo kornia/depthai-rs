@@ -5,7 +5,7 @@ use std::time::Duration;
 use depthai_sys as sys;
 
 use crate::enums::{Datatype, ImgFrameType};
-use crate::error::{out_val, Result};
+use crate::error::{out_val, poll_val, Result};
 use crate::message::{AnyMessage, Message, Sealed};
 
 /// The image-specific metadata of an [`ImgFrame`] (timestamps, sequence number
@@ -64,7 +64,8 @@ impl ImgFrame {
     }
 
     /// The pixel (or bitstream) bytes, zero-copy. Layout depends on
-    /// [`img_type`](Self::img_type) and [`stride`](Self::stride).
+    /// [`img_type`](Self::img_type) and [`stride`](Self::stride). RVC4 pads the buffer past the
+    /// last row, so it can be longer than the image.
     pub fn data(&self) -> &[u8] {
         self.any.data()
     }
@@ -78,6 +79,13 @@ impl ImgFrame {
     /// so `timestamp - exposure / 2` is `getTimestamp(CameraExposureOffset::MIDDLE)`.
     pub fn exposure(&self) -> Duration {
         self.exposure
+    }
+
+    /// `getSensorTemperature()` in degrees Celsius; `None` when the frame carries no reading
+    /// (RVC4: until the sensor's first read, and always for sensors without one; RVC2
+    /// unverified).
+    pub fn sensor_temperature(&self) -> Result<Option<f32>> {
+        poll_val(|v| unsafe { sys::dai_img_frame_sensor_temperature(self.any.raw(), v) })
     }
 
     pub fn height(&self) -> u32 {

@@ -43,8 +43,9 @@ impl CalibrationHandler {
     }
 
     /// Intrinsics `[[fx, 0, cx], [0, fy, cy], [0, 0, 1]]` (row-major) of `socket`,
-    /// scaled to `size` (`None` = the calibrated native resolution). A wiped EEPROM
-    /// typically yields all zeros rather than an error — check `fx > 0`.
+    /// scaled to `size` (`None` = the calibrated native resolution). Errors when the
+    /// EEPROM has no valid matrix for `socket` (e.g. a wiped or missing EEPROM).
+    /// Scales by resolution only; not crop/bin aware.
     pub fn camera_intrinsics(
         &self,
         socket: CameraBoardSocket,

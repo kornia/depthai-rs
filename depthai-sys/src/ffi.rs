@@ -4,10 +4,10 @@
 use std::os::raw::{c_char, c_int};
 
 use crate::{
-    dai_bootloader, dai_buffer_info, dai_calib, dai_device, dai_device_info,
-    dai_encoded_frame_info, dai_img_detection, dai_img_frame_info, dai_imu_packet, dai_input,
-    dai_input_queue, dai_msg, dai_nn_archive, dai_nn_model_description, dai_node, dai_output,
-    dai_pipeline, dai_queue, dai_tensor_info,
+    dai_bootloader, dai_buffer_info, dai_calib, dai_camera_sensor_name, dai_device,
+    dai_device_info, dai_encoded_frame_info, dai_img_detection, dai_img_frame_info, dai_imu_packet,
+    dai_input, dai_input_queue, dai_msg, dai_nn_archive, dai_nn_model_description, dai_node,
+    dai_output, dai_pipeline, dai_queue, dai_tensor_info,
 };
 
 extern "C" {
@@ -31,6 +31,7 @@ extern "C" {
     pub fn dai_device_is_closed(d: *const dai_device, out: *mut c_int) -> c_int;
     pub fn dai_device_id(d: *mut dai_device, out: *mut *mut c_char) -> c_int;
     pub fn dai_device_name(d: *mut dai_device, out: *mut *mut c_char) -> c_int;
+    pub fn dai_device_product_name(d: *mut dai_device, out: *mut *mut c_char) -> c_int;
     pub fn dai_device_usb_speed(d: *mut dai_device, out: *mut i32) -> c_int;
     pub fn dai_device_platform(d: *mut dai_device, out: *mut i32) -> c_int;
     pub fn dai_device_connected_cameras(
@@ -40,6 +41,12 @@ extern "C" {
         n: *mut usize,
     ) -> c_int;
     pub fn dai_device_connected_imu(d: *mut dai_device, out: *mut *mut c_char) -> c_int;
+    pub fn dai_device_camera_sensor_names(
+        d: *mut dai_device,
+        out: *mut dai_camera_sensor_name,
+        cap: usize,
+        n: *mut usize,
+    ) -> c_int;
     pub fn dai_device_read_calibration(d: *mut dai_device, out: *mut *mut dai_calib) -> c_int;
     pub fn dai_device_set_ir_laser_dot_projector_intensity(
         d: *mut dai_device,
@@ -53,6 +60,13 @@ extern "C" {
         mask: i32,
         out_ok: *mut c_int,
     ) -> c_int;
+    pub fn dai_device_set_external_frame_sync_role(
+        d: *mut dai_device,
+        role: i32,
+        out_ok: *mut c_int,
+        out_msg: *mut *mut c_char,
+    ) -> c_int;
+    pub fn dai_device_get_external_frame_sync_role(d: *mut dai_device, out: *mut i32) -> c_int;
     pub fn dai_device_all_available(out: *mut dai_device_info, cap: usize, n: *mut usize) -> c_int;
     pub fn dai_bootloader_open(
         info: *const dai_device_info,
@@ -138,6 +152,7 @@ extern "C" {
         resize_mode: i32,
         fps: f32,
         undistort: i32,
+        alpha_scaling: f32,
         out: *mut *mut dai_output,
     ) -> c_int;
     pub fn dai_camera_request_full_resolution_output(
@@ -263,6 +278,7 @@ extern "C" {
     pub fn dai_msg_timestamp_device_ns(m: *const dai_msg, out: *mut i64) -> c_int;
     pub fn dai_msg_sequence_num(m: *const dai_msg, out: *mut i64) -> c_int;
     pub fn dai_img_frame_get_info(m: *const dai_msg, out: *mut dai_img_frame_info) -> c_int;
+    pub fn dai_img_frame_sensor_temperature(m: *const dai_msg, out: *mut f32) -> c_int;
     pub fn dai_img_frame_plane_stride(m: *const dai_msg, plane: i32, out: *mut u32) -> c_int;
     pub fn dai_img_frame_plane_height(m: *const dai_msg, out: *mut u32) -> c_int;
     pub fn dai_encoded_frame_get_info(m: *const dai_msg, out: *mut dai_encoded_frame_info)
@@ -282,6 +298,11 @@ extern "C" {
     pub fn dai_camera_control_new(out: *mut *mut dai_msg) -> c_int;
     pub fn dai_camera_control_set_auto_focus_mode(ctrl: *mut dai_msg, mode: i32) -> c_int;
     pub fn dai_camera_control_set_manual_focus(ctrl: *mut dai_msg, lens_position: u8) -> c_int;
+    pub fn dai_camera_control_set_auto_exposure_limit(
+        ctrl: *mut dai_msg,
+        max_exposure_time_us: u32,
+    ) -> c_int;
+    pub fn dai_camera_control_set_auto_exposure_max_iso(ctrl: *mut dai_msg, max_iso: u32) -> c_int;
     pub fn dai_nn_data_tensors(
         m: *const dai_msg,
         out: *mut dai_tensor_info,

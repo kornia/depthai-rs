@@ -295,6 +295,18 @@ dai_enum! {
     }
 }
 
+dai_enum! {
+    /// `dai::ExternalFrameSyncRole`: drive, follow or ignore the FSYNC pin.
+    ExternalFrameSyncRole {
+        /// Device picks `Master`/`Slave`, or `Isolated` when the pin is unusable.
+        AutoDetect = DAI_EXT_FSYNC_AUTO_DETECT,
+        Master = DAI_EXT_FSYNC_MASTER,
+        Slave = DAI_EXT_FSYNC_SLAVE,
+        /// On-board frame sync only; the FSYNC pin is left free.
+        Isolated = DAI_EXT_FSYNC_ISOLATED,
+    }
+}
+
 into_i32!(
     CameraBoardSocket,
     UsbSpeed,
@@ -314,7 +326,8 @@ into_i32!(
     EncodedFrameProfile,
     EncodedFrameType,
     AutoFocusMode,
-    Platform
+    Platform,
+    ExternalFrameSyncRole
 );
 
 dai_enum! {
@@ -374,5 +387,12 @@ mod tests {
         assert_eq!(EncodedFrameType::from_raw(0), EncodedFrameType::I);
         assert_eq!(opt_raw::<UsbSpeed>(None), -1);
         assert_eq!(opt_raw(Some(UsbSpeed::High)), 3);
+        assert_eq!(
+            ExternalFrameSyncRole::from_raw(-1),
+            ExternalFrameSyncRole::AutoDetect
+        );
+        assert_eq!(ExternalFrameSyncRole::Master.to_raw(), 0);
+        assert_eq!(ExternalFrameSyncRole::Slave.to_raw(), 1);
+        assert_eq!(ExternalFrameSyncRole::Isolated.to_raw(), 2);
     }
 }

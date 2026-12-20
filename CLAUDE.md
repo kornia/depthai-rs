@@ -17,8 +17,8 @@ pure-C shim + generated `extern "C"` block) and `depthai` (safe wrapper).
   are heap `shared_ptr` copies released by `dai_*_release`.
 - **Enum values and POD sizes are pinned** with `static_assert` in
   `depthai_c.cpp` and `size_of` tests in `depthai-sys/src/lib.rs`. Bumping
-  depthai-core (`DEPTHAI_TAG` in `build.rs`, `TAG` in `scripts/build_depthai.sh`,
-  the submodule) is a deliberate edit; the pins tell you what moved.
+  depthai-core (`DEPTHAI_TAG` and `RVC4_FW_VERSION` in `build.rs`, `TAG` and
+  `RVC4_FW_VERSION` in `scripts/build_depthai.sh`, the submodule) is a deliberate edit; the pins tell you what moved.
 - **Generated files are committed**: after editing the header run
   `python3 depthai-sys/scripts/gen_ffi.py && python3 depthai-sys/scripts/gen_stub.py`.
   CI diffs them.
@@ -42,9 +42,8 @@ DEPTHAI_HIT=1 cargo test -p depthai --test hit -- --ignored --test-threads=1   #
 No prefix on the machine? `DEPTHAI_SYS_SKIP_NATIVE=1 cargo test` links an
 error-only stub (check/clippy/unit tests only). Source build:
 `DEPTHAI_CMAKE_EXTRA="-D DEPTHAI_OPENCV_SUPPORT=OFF" bash depthai-sys/scripts/build_depthai.sh`
-(~4 GB free for vcpkg build trees, 30-60 min at -j2). OpenCV OFF leaves
-`ImageFilters`/`Rectification` symbols undefined in libdepthai-core.so;
-`csrc/depthai_nocv_stub.cpp` supplies weak fallbacks — never patch depthai-core. Hardware tests: `DEPTHAI_HIT=1`.
+(~4 GB free for vcpkg build trees, 30-60 min at -j2). Never patch depthai-core.
+Hardware tests: `DEPTHAI_HIT=1`.
 
 ## Consumers
 

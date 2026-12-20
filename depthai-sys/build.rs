@@ -19,7 +19,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[cfg_attr(not(feature = "vendored"), allow(dead_code))]
-const DEPTHAI_TAG: &str = "v3.7.1";
+const DEPTHAI_TAG: &str = "v3.13.0";
+// RVC4 firmware snapshot on artifacts.luxonis.com; must match the tag commit.
+#[cfg_attr(not(feature = "vendored"), allow(dead_code))]
+const RVC4_FW_VERSION: &str = "0.0.1+a0654097d56e1d9307a5d72d4fcb083e7ee79d19";
 
 fn env(name: &str) -> Option<String> {
     println!("cargo:rerun-if-env-changed={name}");
@@ -100,7 +103,8 @@ fn build_vendored() -> PathBuf {
     let target = std::env::var("TARGET").unwrap_or_default();
     let prefix = cache_root().join(DEPTHAI_TAG).join(&target);
     let stamp = prefix.join(".build-stamp");
-    if is_prefix(&prefix) && std::fs::read_to_string(&stamp).ok().as_deref() == Some(DEPTHAI_TAG) {
+    let want = format!("{DEPTHAI_TAG} {RVC4_FW_VERSION}");
+    if is_prefix(&prefix) && std::fs::read_to_string(&stamp).is_ok_and(|s| s == want) {
         return prefix;
     }
     let jobs = jobs();
@@ -113,6 +117,9 @@ fn build_vendored() -> PathBuf {
         .define("DEPTHAI_BUILD_EXAMPLES", "OFF")
         .define("DEPTHAI_BUILD_TESTS", "OFF")
         .define("DEPTHAI_BUILD_DOCS", "OFF")
+        .define("DEPTHAI_DEVICE_RVC4_VERSION", RVC4_FW_VERSION)
+        // The firmware checksum comes from the same server, so verify that server.
+        .define("CMAKE_TLS_VERIFY", "ON")
         .define("CMAKE_INSTALL_RPATH", "$ORIGIN")
         .env("CMAKE_BUILD_PARALLEL_LEVEL", jobs.to_string())
         .build_arg(format!("-j{jobs}"));
@@ -120,7 +127,7 @@ fn build_vendored() -> PathBuf {
         cfg.generator("Ninja");
     }
     let dst = cfg.build();
-    std::fs::write(&stamp, DEPTHAI_TAG).expect("write stamp");
+    std::fs::write(&stamp, &want).expect("write stamp");
     dst
 }
 
@@ -165,27 +172,6 @@ fn find_libusb_dir(prefix: &Path) -> Option<PathBuf> {
     (!dir.is_empty() && Path::new(&dir).is_dir()).then(|| PathBuf::from(dir))
 }
 
-/// Does this libdepthai-core.so leave `ImageFilters` undefined (built with
-/// DEPTHAI_OPENCV_SUPPORT=OFF)? Decided with `nm -D --undefined-only`; when nm is
-/// unavailable, assume it does not (a strong definition then wins anyway).
-fn library_lacks_image_filters(prefix: &Path) -> bool {
-    let lib = prefix.join("lib/libdepthai-core.so");
-    let Ok(out) = Command::new("nm")
-        .args(["-D", "--undefined-only"])
-        .arg(&lib)
-        .output()
-    else {
-        println!("cargo:warning=depthai-sys: nm not found; assuming libdepthai-core.so defines ImageFilters");
-        return false;
-    };
-    let text = String::from_utf8_lossy(&out.stdout);
-    let lacks = text.lines().any(|l| l.contains("ImageFilters"));
-    if lacks {
-        println!("cargo:warning=depthai-sys: libdepthai-core.so was built without OpenCV; compiling weak ImageFilters/Rectification fallbacks");
-    }
-    lacks
-}
-
 fn build_stub() {
     println!("cargo:warning=depthai-sys: DEPTHAI_SYS_SKIP_NATIVE set — linking the error-only stub, NOT depthai-core");
     println!("cargo:rpath=");
@@ -202,7 +188,6 @@ fn main() {
     println!("cargo:rerun-if-changed=csrc/depthai_c.h");
     println!("cargo:rerun-if-changed=csrc/depthai_c.cpp");
     println!("cargo:rerun-if-changed=csrc/depthai_c_stub.c");
-    println!("cargo:rerun-if-changed=csrc/depthai_nocv_stub.cpp");
     println!("cargo:rerun-if-changed=csrc/CMakeLists.txt");
 
     if env("DEPTHAI_SYS_SKIP_NATIVE").is_some() {
@@ -222,20 +207,12 @@ fn main() {
     }
 
     // 1. The shim, with depthai's include + link flags resolved by its CMake config.
-    //    The weak no-OpenCV fallbacks are compiled only when this libdepthai-core.so
-    //    actually leaves those symbols undefined, so they can never shadow real ones.
-    let nocv = library_lacks_image_filters(&prefix);
     let shim = cmake::Config::new("csrc")
         .profile("Release")
         .define("CMAKE_PREFIX_PATH", prefix.to_string_lossy().as_ref())
-        .define("DEPTHAI_C_NOCV_STUB", if nocv { "ON" } else { "OFF" })
         .build();
     println!("cargo:rustc-link-search=native={}/lib", shim.display());
-    // whole-archive: the archive also carries WEAK fallbacks for symbols an
-    // OpenCV-less libdepthai-core.so leaves undefined (csrc/depthai_nocv_stub.cpp).
-    // Nothing references them before the shared library is scanned, so they must
-    // be force-included rather than pulled on demand.
-    println!("cargo:rustc-link-lib=static:+whole-archive=depthai_c");
+    println!("cargo:rustc-link-lib=static=depthai_c");
 
     // 2. depthai-core (shared) + the C++ runtime, with an absolute rpath so
     //    binaries find the .so without LD_LIBRARY_PATH.

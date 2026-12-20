@@ -5,10 +5,10 @@ Rust and no `bindgen`/`autocxx`/`cxx` at build time.
 
 | Crate | Role |
 |-------|------|
-| `depthai-sys` | Raw FFI. A hand-written **pure-C shim** (`csrc/depthai_c.h/.cpp`, ~120 functions) over depthai-core, compiled by `build.rs`; `links = "depthai-core"`. Enum values and struct layouts are `static_assert`-pinned against the pinned depthai-core tag. |
+| `depthai-sys` | Raw FFI. A hand-written **pure-C shim** (`csrc/depthai_c.h/.cpp`, 161 functions) over depthai-core, compiled by `build.rs`; `links = "depthai-core"`. Enum values and struct layouts are `static_assert`-pinned against the pinned depthai-core tag. |
 | `depthai` | The safe wrapper: `Device`, `Pipeline`, nodes (`Camera`, `Sync`, `StereoDepth`, `VideoEncoder`, `Imu`), typed `Output<M>` / `OutputQueue<M>`, messages (`ImgFrame`, `MessageGroup`, `ImuData`, `EncodedFrame`), `CalibrationHandler`, `DeviceBootloader`. |
 
-Pinned depthai-core: **v3.7.1**.
+Pinned depthai-core: **v3.13.0**.
 
 `depthai-sys` is **raw**: one C function per depthai-core member, named after
 it; `std::optional`/overloads collapse into sentinels that select the C++
@@ -64,10 +64,14 @@ DEPTHAI_CMAKE_EXTRA="-D DEPTHAI_OPENCV_SUPPORT=OFF" bash depthai-sys/scripts/bui
   vcpkg build trees (prune `depthai-sys/vendor/depthai-core/build/vcpkg/buildtrees`
   if space is tight). 30–60 min on a Jetson Orin (`-j2`, RAM-capped).
 - `DEPTHAI_OPENCV_SUPPORT=OFF` skips the OpenCV/ffmpeg vcpkg build (hours) — this
-  ABI needs none of it. Upstream then leaves three `ImageFilters`/`Rectification`
-  symbols undefined inside `libdepthai-core.so`; `csrc/depthai_nocv_stub.cpp`
-  provides weak throwing definitions so it links. depthai-core itself is never
-  patched.
+  ABI needs none of it. depthai-core itself is never patched.
+- The build downloads a pinned RVC4 firmware **snapshot** from
+  `artifacts.luxonis.com`, which Luxonis may prune: keep a copy of
+  `depthai-device-rvc4-fwp-0.0.1+a0654097d56e1d9307a5d72d4fcb083e7ee79d19.tar.xz`
+  (sha256 `09fb24e338cd1a74503f2926525ca415bac406b2e1bab0eada452be49af36daf`). To
+  build from that copy, set `DEPTHAI_DEVICE_RVC4_FWP_PATH=/path/to/it` in the
+  environment; nothing is then downloaded for RVC4. Keep its `-LICENSE` file
+  beside it: the build embeds it.
 - The script copies vcpkg's `libusb-1.0.so` into the prefix (depthai-core's
   `DT_NEEDED` names the unversioned file), so the prefix is self-contained.
 - `pixi run depthai-build` does the same inside a conda env with cmake/ninja/

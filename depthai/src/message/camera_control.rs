@@ -1,4 +1,6 @@
-//! [`CameraControl`]: the message that sets a camera's focus (and, later, its other controls).
+//! [`CameraControl`]: the message that sets a camera's focus and auto-exposure limits.
+
+use std::ffi::c_int;
 
 use depthai_sys as sys;
 
@@ -34,28 +36,38 @@ impl Message for CameraControl {
 }
 
 impl CameraControl {
-    /// `CameraControl()` with `setManualFocus(lensPosition)`: `0..=255`; also turns autofocus off.
-    pub fn manual_focus(lens_position: u8) -> Result<Self> {
+    /// A new message with one setter applied.
+    fn with(set: impl FnOnce(*mut sys::dai_msg) -> c_int) -> Result<Self> {
         let raw = out_handle(|out| unsafe { sys::dai_camera_control_new(out) })?;
         // SAFETY: a fresh owned handle from the shim.
         let control: Self = unsafe { typed_from_raw(raw) }?;
-        // SAFETY: `control` is the only handle to this message until it is returned, so
-        // nothing else can read it while the shim sets the focus.
-        check(unsafe {
-            sys::dai_camera_control_set_manual_focus(control.any.raw().cast_mut(), lens_position)
-        })?;
+        // `control` is the only handle to this message until it is returned, so nothing
+        // else can read it while the shim writes to it.
+        check(set(control.any.raw().cast_mut()))?;
         Ok(control)
     }
 
-    /// `CameraControl()` with `setAutoFocusMode(mode)`.
+    /// `CameraControl()` with `setManualFocus(lensPosition)`: `0..=255`; also turns autofocus off.
+    /// On RVC4 it forces AF off and maps the lens position as `lens / 255`.
+    pub fn manual_focus(lens_position: u8) -> Result<Self> {
+        Self::with(|c| unsafe { sys::dai_camera_control_set_manual_focus(c, lens_position) })
+    }
+
+    /// `CameraControl()` with `setAutoFocusMode(mode)`. On RVC4 the two continuous modes
+    /// collapse into one HAL mode.
     pub fn auto_focus(mode: AutoFocusMode) -> Result<Self> {
-        let raw = out_handle(|out| unsafe { sys::dai_camera_control_new(out) })?;
-        // SAFETY: a fresh owned handle from the shim.
-        let control: Self = unsafe { typed_from_raw(raw) }?;
-        // SAFETY: as in `manual_focus`.
-        check(unsafe {
-            sys::dai_camera_control_set_auto_focus_mode(control.any.raw().cast_mut(), mode.to_raw())
-        })?;
-        Ok(control)
+        Self::with(|c| unsafe { sys::dai_camera_control_set_auto_focus_mode(c, mode.to_raw()) })
+    }
+
+    /// `CameraControl()` with `setAutoExposureLimit(maxExposureTimeUs)`: cap AE exposure time.
+    pub fn auto_exposure_limit(max_exposure_time_us: u32) -> Result<Self> {
+        Self::with(|c| unsafe {
+            sys::dai_camera_control_set_auto_exposure_limit(c, max_exposure_time_us)
+        })
+    }
+
+    /// `CameraControl()` with `setAutoExposureMaxISO(aeMaxISO)`: cap AE sensitivity.
+    pub fn auto_exposure_max_iso(max_iso: u32) -> Result<Self> {
+        Self::with(|c| unsafe { sys::dai_camera_control_set_auto_exposure_max_iso(c, max_iso) })
     }
 }

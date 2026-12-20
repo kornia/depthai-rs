@@ -26,6 +26,11 @@ fn main() -> depthai::Result<()> {
     let q = imu.out()?.create_output_queue(50, false)?;
     pipeline.start()?;
 
+    // The first packet can take seconds (about 4 s on an OAK 4): keep it out of the rate.
+    if q.get(Duration::from_secs(10))?.is_none() {
+        eprintln!("no IMU data within 10 s");
+        return Ok(());
+    }
     let start = Instant::now();
     let (mut batches, mut samples, mut holes) = (0u32, 0u32, 0u32);
     let mut packets = Vec::new();
