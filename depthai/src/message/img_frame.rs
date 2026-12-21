@@ -118,9 +118,10 @@ impl ImgFrame {
     /// `getTransformation().getIntrinsicMatrix()`: the pinhole of this frame's pixel grid, with
     /// every crop, scale and warp the device applied.
     pub fn intrinsics(&self) -> Result<[[f32; 3]; 3]> {
-        let k: [f32; 9] = out_val(|v: &mut [f32; 9]| unsafe {
-            sys::dai_img_frame_transformation_get_intrinsic_matrix(self.any.raw(), v.as_mut_ptr())
-        })?;
-        Ok([[k[0], k[1], k[2]], [k[3], k[4], k[5]], [k[6], k[7], k[8]]])
+        // The shim writes row-major, which is how `[[f32; 3]; 3]` lies in memory.
+        out_val(|k: &mut [[f32; 3]; 3]| unsafe {
+            let out = k.as_flattened_mut().as_mut_ptr();
+            sys::dai_img_frame_transformation_get_intrinsic_matrix(self.any.raw(), out)
+        })
     }
 }

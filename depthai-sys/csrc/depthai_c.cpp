@@ -800,6 +800,7 @@ DAI_CREATE_NODE(dai_pipeline_create_neural_network, dai::node::NeuralNetwork)
 DAI_CREATE_NODE(dai_pipeline_create_detection_network, dai::node::DetectionNetwork)
 DAI_CREATE_NODE(dai_pipeline_create_rfdetr_parser, dai::beta::node::RFDETRParser)
 DAI_CREATE_NODE(dai_pipeline_create_image_align, dai::node::ImageAlign)
+
 #define DAI_ALIGN(fn, expr)                                            \
     DAI_GUARD(fn, {                                                    \
         DAI_LOCK_GRAPH;                                                \
@@ -817,6 +818,9 @@ int dai_image_align_set_num_frames_pool(dai_node* a, int32_t num_frames_pool) {
     DAI_ALIGN(dai_image_align_set_num_frames_pool, align->setNumFramesPool((int)num_frames_pool))
 }
 int dai_image_align_set_backend(dai_node* a, int32_t backend) {
+    // A cast would turn any int into some dai::Backend: refuse what is not one.
+    DAI_REQUIRE(backend >= DAI_BACKEND_CPU && backend <= DAI_BACKEND_AUTO,
+                "dai_image_align_set_backend: no such backend");
     DAI_ALIGN(dai_image_align_set_backend, align->setBackend((dai::Backend)backend))
 }
 int dai_image_align_set_run_on_host(dai_node* a, int run_on_host) {
@@ -1477,15 +1481,6 @@ int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out) {
         return DAI_OK;
     })
 }
-int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* out) {
-    DAI_REQUIRE(out, "null out pointer");
-    DAI_GUARD(dai_img_frame_transformation_get_intrinsic_matrix, {
-        auto k = msg_as<dai::ImgFrame>(m, "ImgFrame")->getTransformation().getIntrinsicMatrix();
-        for(int r = 0; r < 3; r++)
-            for(int c = 0; c < 3; c++) out[r * 3 + c] = k[r][c];
-        return DAI_OK;
-    })
-}
 int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_img_frame_plane_height, {
@@ -1494,6 +1489,15 @@ int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out) {
         // (width 0 or type NONE) would divide by zero.
         DAI_REQUIRE(f->getStride() != 0, "frame has zero stride");
         *out = f->getPlaneHeight();
+        return DAI_OK;
+    })
+}
+int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* out) {
+    DAI_REQUIRE(out, "null out pointer");
+    DAI_GUARD(dai_img_frame_transformation_get_intrinsic_matrix, {
+        auto k = msg_as<dai::ImgFrame>(m, "ImgFrame")->getTransformation().getIntrinsicMatrix();
+        for(int r = 0; r < 3; r++)
+            for(int c = 0; c < 3; c++) out[r * 3 + c] = k[r][c];
         return DAI_OK;
     })
 }

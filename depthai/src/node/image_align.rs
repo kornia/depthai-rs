@@ -32,11 +32,6 @@ impl ImageAlign {
         self.0.input_required("inputAlignTo")
     }
 
-    /// Where `ImageAlignConfig` messages go at runtime.
-    pub fn input_config(&self) -> Result<Input> {
-        self.0.input_required("inputConfig")
-    }
-
     /// The aligned frame. For RAW16 depth, axial Z in the target camera; 0 stays invalid.
     pub fn output_aligned(&self) -> Result<Output<ImgFrame>> {
         self.0.output_required("outputAligned")
@@ -52,6 +47,8 @@ impl ImageAlign {
         check(unsafe { sys::dai_image_align_set_output_size(self.0.raw(), width, height) })
     }
 
+    /// `setOutKeepAspectRatio`: with [`set_output_size`](Self::set_output_size), keep the
+    /// target's aspect ratio (letterboxed) instead of stretching to the size.
     pub fn set_out_keep_aspect_ratio(&self, keep: bool) -> Result<()> {
         check(unsafe { sys::dai_image_align_set_out_keep_aspect_ratio(self.0.raw(), keep as i32) })
     }
@@ -67,6 +64,8 @@ impl ImageAlign {
         check(unsafe { sys::dai_image_align_set_backend(self.0.raw(), backend.to_raw()) })
     }
 
+    /// `setRunOnHost`: align on the host instead of the device. depthai-core's host path needs
+    /// OpenCV; a depthai-core built without it (as this crate's default) throws at `run()`.
     pub fn set_run_on_host(&self, run_on_host: bool) -> Result<()> {
         check(unsafe { sys::dai_image_align_set_run_on_host(self.0.raw(), run_on_host as i32) })
     }

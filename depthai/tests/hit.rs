@@ -210,7 +210,7 @@ fn device_node_port_names_are_what_the_wrappers_assume() {
     let align = p.create::<depthai::node::ImageAlign>().unwrap();
     align.input().unwrap();
     align.input_align_to().unwrap();
-    align.input_config().unwrap();
+    assert_eq!(align.type_name().unwrap(), "ImageAlign");
     align.output_aligned().unwrap();
     align.passthrough_input().unwrap();
 
@@ -359,8 +359,15 @@ fn image_align_pairs_depth_with_the_colour_frame() {
         let gap = rgb.timestamp().abs_diff(depth.timestamp());
         assert!(gap < Duration::from_millis(2), "gap {gap:?}");
         gap_max = gap_max.max(gap);
-        let px = depth.data().chunks_exact(2).take(312 * 312);
-        let valid = px.filter(|p| *p != [0, 0]).count();
+        // Row by row over the stride: a row may be padded.
+        let rows = depth.data().chunks(depth.stride() as usize).take(312);
+        let row = |r: &[u8]| {
+            r[..312 * 2]
+                .chunks_exact(2)
+                .filter(|p| *p != [0, 0])
+                .count()
+        };
+        let valid: usize = rows.map(row).sum();
         // The first map after the start can be empty (2026-12-21: 1 of 30).
         all_zero += usize::from(valid == 0);
         let k = depth.intrinsics().unwrap();

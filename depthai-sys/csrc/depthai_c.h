@@ -586,7 +586,7 @@ int dai_gate_set_initial_config(dai_node* g, const dai_msg* control);
 int dai_image_align_set_output_size(dai_node* a, int32_t align_width, int32_t align_height);
 int dai_image_align_set_out_keep_aspect_ratio(dai_node* a, int keep);
 int dai_image_align_set_num_frames_pool(dai_node* a, int32_t num_frames_pool);
-/* `backend` is a DAI_BACKEND_* value. */
+/* `backend` is a DAI_BACKEND_* value; any other is DAI_ERR. */
 int dai_image_align_set_backend(dai_node* a, int32_t backend);
 int dai_image_align_set_run_on_host(dai_node* a, int run_on_host);
 /* ports: input "input", "inputAlignTo", "inputConfig"; output "outputAligned", "passthroughInput" */
