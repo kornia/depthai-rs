@@ -105,6 +105,7 @@ extern "C" {
         p: *mut dai_pipeline,
         out: *mut *mut dai_node,
     ) -> c_int;
+    pub fn dai_pipeline_create_image_align(p: *mut dai_pipeline, out: *mut *mut dai_node) -> c_int;
     pub fn dai_node_release(n: *mut dai_node);
     pub fn dai_node_id(n: *const dai_node, out: *mut i64) -> c_int;
     pub fn dai_node_type_name(n: *const dai_node, out: *mut *const c_char) -> c_int;
@@ -202,6 +203,15 @@ extern "C" {
     pub fn dai_video_encoder_set_lossless(e: *mut dai_node, lossless: c_int) -> c_int;
     pub fn dai_gate_set_run_on_host(g: *mut dai_node, run_on_host: c_int) -> c_int;
     pub fn dai_gate_set_initial_config(g: *mut dai_node, control: *const dai_msg) -> c_int;
+    pub fn dai_image_align_set_output_size(
+        a: *mut dai_node,
+        align_width: i32,
+        align_height: i32,
+    ) -> c_int;
+    pub fn dai_image_align_set_out_keep_aspect_ratio(a: *mut dai_node, keep: c_int) -> c_int;
+    pub fn dai_image_align_set_num_frames_pool(a: *mut dai_node, num_frames_pool: i32) -> c_int;
+    pub fn dai_image_align_set_backend(a: *mut dai_node, backend: i32) -> c_int;
+    pub fn dai_image_align_set_run_on_host(a: *mut dai_node, run_on_host: c_int) -> c_int;
     pub fn dai_model_zoo_get(
         desc: *const dai_nn_model_description,
         use_cached: c_int,
@@ -294,6 +304,10 @@ extern "C" {
     pub fn dai_img_frame_sensor_temperature(m: *const dai_msg, out: *mut f32) -> c_int;
     pub fn dai_img_frame_plane_stride(m: *const dai_msg, plane: i32, out: *mut u32) -> c_int;
     pub fn dai_img_frame_plane_height(m: *const dai_msg, out: *mut u32) -> c_int;
+    pub fn dai_img_frame_transformation_get_intrinsic_matrix(
+        m: *const dai_msg,
+        out: *mut f32,
+    ) -> c_int;
     pub fn dai_encoded_frame_get_info(m: *const dai_msg, out: *mut dai_encoded_frame_info)
         -> c_int;
     pub fn dai_imu_data_packets(

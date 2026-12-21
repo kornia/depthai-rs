@@ -5,6 +5,7 @@
 mod camera;
 mod detection_network;
 mod gate;
+mod image_align;
 mod imu;
 pub(crate) mod neural_network;
 mod rfdetr_parser;
@@ -15,6 +16,7 @@ mod video_encoder;
 pub use camera::Camera;
 pub use detection_network::DetectionNetwork;
 pub use gate::Gate;
+pub use image_align::ImageAlign;
 pub use imu::Imu;
 pub use neural_network::NeuralNetwork;
 pub use rfdetr_parser::RfdetrParser;

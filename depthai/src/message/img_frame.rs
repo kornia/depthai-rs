@@ -114,4 +114,14 @@ impl ImgFrame {
     pub fn plane_height(&self) -> Result<u32> {
         out_val(|v| unsafe { sys::dai_img_frame_plane_height(self.any.raw(), v) })
     }
+
+    /// `getTransformation().getIntrinsicMatrix()`: the pinhole of this frame's pixel grid, with
+    /// every crop, scale and warp the device applied.
+    pub fn intrinsics(&self) -> Result<[[f32; 3]; 3]> {
+        // The shim writes row-major, which is how `[[f32; 3]; 3]` lies in memory.
+        out_val(|k: &mut [[f32; 3]; 3]| unsafe {
+            let out = k.as_flattened_mut().as_mut_ptr();
+            sys::dai_img_frame_transformation_get_intrinsic_matrix(self.any.raw(), out)
+        })
+    }
 }

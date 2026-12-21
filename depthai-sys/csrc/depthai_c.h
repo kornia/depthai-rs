@@ -253,6 +253,13 @@ enum {
     DAI_EXT_FSYNC_SLAVE = 1,
     DAI_EXT_FSYNC_ISOLATED = 2,
 };
+/* dai::Backend (= dai::ImageManipProperties::Backend) */
+enum {
+    DAI_BACKEND_CPU = 0,
+    DAI_BACKEND_HW = 1,
+    DAI_BACKEND_GPU = 2,
+    DAI_BACKEND_AUTO = 3,
+};
 
 /* ------------------------------------------------------------------------- */
 /* PODs (sizes pinned on both sides)                                          */
@@ -480,6 +487,7 @@ int dai_pipeline_create_gate(dai_pipeline* p, dai_node** out);
 int dai_pipeline_create_neural_network(dai_pipeline* p, dai_node** out);
 int dai_pipeline_create_detection_network(dai_pipeline* p, dai_node** out);
 int dai_pipeline_create_rfdetr_parser(dai_pipeline* p, dai_node** out);
+int dai_pipeline_create_image_align(dai_pipeline* p, dai_node** out);
 
 /* ------------------------------------------------------------------------- */
 /* Node (common)                                                              */
@@ -571,6 +579,17 @@ int dai_gate_set_run_on_host(dai_node* g, int run_on_host);
 /* Gate::initialConfig = control (a GateControl message): the state at start. */
 int dai_gate_set_initial_config(dai_node* g, const dai_msg* control);
 /* ports: input "input", "inputControl" (GateControl); output "output" */
+
+/* ------------------------------------------------------------------------- */
+/* ImageAlign                                                                 */
+/* ------------------------------------------------------------------------- */
+int dai_image_align_set_output_size(dai_node* a, int32_t align_width, int32_t align_height);
+int dai_image_align_set_out_keep_aspect_ratio(dai_node* a, int keep);
+int dai_image_align_set_num_frames_pool(dai_node* a, int32_t num_frames_pool);
+/* `backend` is a DAI_BACKEND_* value; any other is DAI_ERR. */
+int dai_image_align_set_backend(dai_node* a, int32_t backend);
+int dai_image_align_set_run_on_host(dai_node* a, int run_on_host);
+/* ports: input "input", "inputAlignTo", "inputConfig"; output "outputAligned", "passthroughInput" */
 
 /* ------------------------------------------------------------------------- */
 /* Model zoo + NNArchive                                                      */
@@ -678,6 +697,8 @@ int dai_img_frame_get_info(const dai_msg* m, dai_img_frame_info* out);
 int dai_img_frame_sensor_temperature(const dai_msg* m, float* out);
 int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out);
 int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out);
+/* getTransformation().getIntrinsicMatrix(), row-major into `out[9]`. */
+int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* out);
 /* EncodedFrame */
 int dai_encoded_frame_get_info(const dai_msg* m, dai_encoded_frame_info* out);
 /* IMUData: writes up to `cap` packets; `*n` = total packet count. */
