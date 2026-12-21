@@ -307,6 +307,17 @@ dai_enum! {
     }
 }
 
+dai_enum! {
+    /// `dai::Backend`: where a processing node (ImageAlign) computes.
+    Backend {
+        Cpu = DAI_BACKEND_CPU,
+        Hw = DAI_BACKEND_HW,
+        Gpu = DAI_BACKEND_GPU,
+        /// The node's own choice; the default.
+        Auto = DAI_BACKEND_AUTO,
+    }
+}
+
 into_i32!(
     CameraBoardSocket,
     UsbSpeed,
@@ -327,7 +338,8 @@ into_i32!(
     EncodedFrameType,
     AutoFocusMode,
     Platform,
-    ExternalFrameSyncRole
+    ExternalFrameSyncRole,
+    Backend
 );
 
 dai_enum! {
@@ -394,5 +406,8 @@ mod tests {
         assert_eq!(ExternalFrameSyncRole::Master.to_raw(), 0);
         assert_eq!(ExternalFrameSyncRole::Slave.to_raw(), 1);
         assert_eq!(ExternalFrameSyncRole::Isolated.to_raw(), 2);
+        assert_eq!(Backend::Cpu.to_raw(), 0);
+        assert_eq!(Backend::from_raw(2), Backend::Gpu);
+        assert_eq!(Backend::Auto.to_raw(), 3);
     }
 }

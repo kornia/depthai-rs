@@ -200,6 +200,11 @@ pub const DAI_EXT_FSYNC_MASTER: i32 = 0;
 pub const DAI_EXT_FSYNC_SLAVE: i32 = 1;
 pub const DAI_EXT_FSYNC_ISOLATED: i32 = 2;
 
+pub const DAI_BACKEND_CPU: i32 = 0;
+pub const DAI_BACKEND_HW: i32 = 1;
+pub const DAI_BACKEND_GPU: i32 = 2;
+pub const DAI_BACKEND_AUTO: i32 = 3;
+
 // ---------------------------------------------------------------------------
 // PODs — field order and types must match csrc/depthai_c.h exactly.
 // ---------------------------------------------------------------------------

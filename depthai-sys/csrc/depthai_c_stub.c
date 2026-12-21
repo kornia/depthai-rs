@@ -52,6 +52,7 @@ int dai_pipeline_create_gate(dai_pipeline* p, dai_node** out) { return DAI_ERR; 
 int dai_pipeline_create_neural_network(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
 int dai_pipeline_create_detection_network(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
 int dai_pipeline_create_rfdetr_parser(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
+int dai_pipeline_create_image_align(dai_pipeline* p, dai_node** out) { return DAI_ERR; }
 void dai_node_release(dai_node* n) {}
 int dai_node_id(const dai_node* n, int64_t* out) { return DAI_ERR; }
 int dai_node_type_name(const dai_node* n, const char** out) { return DAI_ERR; }
@@ -98,6 +99,11 @@ int dai_video_encoder_set_quality(dai_node* e, int32_t quality) { return DAI_ERR
 int dai_video_encoder_set_lossless(dai_node* e, int lossless) { return DAI_ERR; }
 int dai_gate_set_run_on_host(dai_node* g, int run_on_host) { return DAI_ERR; }
 int dai_gate_set_initial_config(dai_node* g, const dai_msg* control) { return DAI_ERR; }
+int dai_image_align_set_output_size(dai_node* a, int32_t align_width, int32_t align_height) { return DAI_ERR; }
+int dai_image_align_set_out_keep_aspect_ratio(dai_node* a, int keep) { return DAI_ERR; }
+int dai_image_align_set_num_frames_pool(dai_node* a, int32_t num_frames_pool) { return DAI_ERR; }
+int dai_image_align_set_backend(dai_node* a, int32_t backend) { return DAI_ERR; }
+int dai_image_align_set_run_on_host(dai_node* a, int run_on_host) { return DAI_ERR; }
 int dai_model_zoo_get(const dai_nn_model_description* desc, int use_cached, const char* cache_dir, const char* api_key, char** out_path) { return DAI_ERR; }
 int dai_nn_archive_open(const char* path, dai_nn_archive** out) { return DAI_ERR; }
 void dai_nn_archive_release(dai_nn_archive* a) {}
@@ -144,6 +150,7 @@ int dai_img_frame_get_info(const dai_msg* m, dai_img_frame_info* out) { return D
 int dai_img_frame_sensor_temperature(const dai_msg* m, float* out) { return DAI_ERR; }
 int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out) { return DAI_ERR; }
 int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out) { return DAI_ERR; }
+int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* out) { return DAI_ERR; }
 int dai_encoded_frame_get_info(const dai_msg* m, dai_encoded_frame_info* out) { return DAI_ERR; }
 int dai_imu_data_packets(const dai_msg* m, dai_imu_packet* out, size_t cap, size_t* n) { return DAI_ERR; }
 int dai_gate_control_new(int open, int32_t num_messages, int32_t fps, dai_msg** out) { return DAI_ERR; }

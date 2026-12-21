@@ -207,6 +207,12 @@ fn device_node_port_names_are_what_the_wrappers_assume() {
     let imu = p.create::<Imu>().unwrap();
     imu.out().unwrap();
     assert_eq!(imu.type_name().unwrap(), "IMU");
+    let align = p.create::<depthai::node::ImageAlign>().unwrap();
+    align.input().unwrap();
+    align.input_align_to().unwrap();
+    align.input_config().unwrap();
+    align.output_aligned().unwrap();
+    align.passthrough_input().unwrap();
 
     // Node::Output* handed out earlier must still be valid after more requests.
     let cam = p.create::<Camera>().unwrap();
@@ -264,6 +270,109 @@ fn gate_closes_and_opens_a_stream() {
         q.get(Duration::from_secs(3)).unwrap().is_some(),
         "reopened gate delivers"
     );
+    pipeline.stop().unwrap();
+}
+
+/// Depth aligned to the colour camera's picture comes in one Sync group with that picture: same
+/// grid, same exposure. CamA runs at the eyes' rate, so it shares their trigger (no Gate: a
+/// thinned colour stream free-runs, measured 2026-12-21).
+#[test]
+#[ignore]
+fn image_align_pairs_depth_with_the_colour_frame() {
+    if !gate() {
+        return;
+    }
+    use depthai::node::ImageAlign;
+    use depthai::StereoPresetMode;
+    let dev = open_dev();
+    let pipeline = Pipeline::new(&dev).unwrap();
+    let eye = |socket| {
+        let cam = pipeline.create::<Camera>().unwrap();
+        cam.build(socket).unwrap();
+        let gray = Some(ImgFrameType::Gray8);
+        cam.request_output(
+            (640, 400),
+            gray,
+            ImgResizeMode::Crop,
+            Some(30.0),
+            Some(false),
+        )
+        .unwrap()
+    };
+    let stereo = pipeline.create::<StereoDepth>().unwrap();
+    stereo
+        .set_default_profile_preset(StereoPresetMode::Robotics)
+        .unwrap();
+    eye(CameraBoardSocket::CamB)
+        .link(&stereo.left().unwrap())
+        .unwrap();
+    eye(CameraBoardSocket::CamC)
+        .link(&stereo.right().unwrap())
+        .unwrap();
+    let colour = pipeline.create::<Camera>().unwrap();
+    colour.build(CameraBoardSocket::CamA).unwrap();
+    let bgr = Some(ImgFrameType::Bgr888i);
+    let picture = colour
+        .request_output(
+            (312, 312),
+            bgr,
+            ImgResizeMode::Stretch,
+            Some(30.0),
+            Some(false),
+        )
+        .unwrap();
+    let align = pipeline.create::<ImageAlign>().unwrap();
+    align.set_num_frames_pool(24).unwrap();
+    stereo
+        .depth()
+        .unwrap()
+        .link(&align.input().unwrap())
+        .unwrap();
+    picture.link(&align.input_align_to().unwrap()).unwrap();
+    let sync = pipeline.create::<Sync>().unwrap();
+    sync.set_sync_threshold(Duration::from_millis(5)).unwrap();
+    picture.link(&sync.input("rgb").unwrap()).unwrap();
+    let depth_in = sync.input("depth").unwrap();
+    depth_in.set_blocking(false).unwrap();
+    depth_in.set_max_size(16).unwrap();
+    align.output_aligned().unwrap().link(&depth_in).unwrap();
+    let q = sync.out().unwrap().create_output_queue(4, false).unwrap();
+    pipeline.start().unwrap();
+
+    let first = q.get(Duration::from_secs(5)).unwrap();
+    assert!(first.is_some(), "no group in 5 s");
+    let (mut got, mut gap_max, mut k_said, mut all_zero) = (0, Duration::ZERO, false, 0);
+    let start = Instant::now();
+    while got < 30 {
+        let g = q
+            .get(Duration::from_secs(2))
+            .unwrap()
+            .expect("a group within 2 s");
+        let rgb: ImgFrame = g.get("rgb").unwrap().unwrap();
+        let depth: ImgFrame = g.get("depth").unwrap().unwrap();
+        assert_eq!(depth.img_type(), ImgFrameType::Raw16);
+        assert_eq!((depth.width(), depth.height()), (312, 312));
+        assert_eq!(
+            depth.instance_num(),
+            CameraBoardSocket::CamA.to_raw() as u32
+        );
+        let gap = rgb.timestamp().abs_diff(depth.timestamp());
+        assert!(gap < Duration::from_millis(2), "gap {gap:?}");
+        gap_max = gap_max.max(gap);
+        let px = depth.data().chunks_exact(2).take(312 * 312);
+        let valid = px.filter(|p| *p != [0, 0]).count();
+        // The first map after the start can be empty (2026-12-21: 1 of 30).
+        all_zero += usize::from(valid == 0);
+        let k = depth.intrinsics().unwrap();
+        assert!(k.iter().flatten().all(|v| v.is_finite()), "{k:?}");
+        if !std::mem::replace(&mut k_said, true) {
+            eprintln!("aligned K {k:?}, colour K {:?}", rgb.intrinsics().unwrap());
+        }
+        got += 1;
+    }
+    let rate = got as f64 / start.elapsed().as_secs_f64();
+    eprintln!("{got} groups, {rate:.1}/s, gap max {gap_max:?}, {all_zero} all zero");
+    assert!(all_zero < got, "every aligned map all zero");
     pipeline.stop().unwrap();
 }
 

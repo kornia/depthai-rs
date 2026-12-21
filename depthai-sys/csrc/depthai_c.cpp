@@ -53,6 +53,7 @@
 #include "depthai/pipeline/datatype/NNData.hpp"
 #include "depthai/pipeline/node/DetectionNetwork.hpp"
 #include "depthai/pipeline/node/Gate.hpp"
+#include "depthai/pipeline/node/ImageAlign.hpp"
 #include "depthai/pipeline/node/NeuralNetwork.hpp"
 #include "depthai/pipeline/node/IMU.hpp"
 #include "depthai/pipeline/node/StereoDepth.hpp"
@@ -206,6 +207,11 @@ DAI_PIN(dai::ExternalFrameSyncRole::AUTO_DETECT, DAI_EXT_FSYNC_AUTO_DETECT);
 DAI_PIN(dai::ExternalFrameSyncRole::MASTER, DAI_EXT_FSYNC_MASTER);
 DAI_PIN(dai::ExternalFrameSyncRole::SLAVE, DAI_EXT_FSYNC_SLAVE);
 DAI_PIN(dai::ExternalFrameSyncRole::ISOLATED, DAI_EXT_FSYNC_ISOLATED);
+
+DAI_PIN(dai::Backend::CPU, DAI_BACKEND_CPU);
+DAI_PIN(dai::Backend::HW, DAI_BACKEND_HW);
+DAI_PIN(dai::Backend::GPU, DAI_BACKEND_GPU);
+DAI_PIN(dai::Backend::AUTO, DAI_BACKEND_AUTO);
 
 // POD layout pins (mirrored by size_of tests in depthai-sys/src/lib.rs).
 static_assert(sizeof(dai_device_info) == 152, "dai_device_info layout changed");
@@ -793,6 +799,29 @@ int dai_gate_set_initial_config(dai_node* g, const dai_msg* control) {
 DAI_CREATE_NODE(dai_pipeline_create_neural_network, dai::node::NeuralNetwork)
 DAI_CREATE_NODE(dai_pipeline_create_detection_network, dai::node::DetectionNetwork)
 DAI_CREATE_NODE(dai_pipeline_create_rfdetr_parser, dai::beta::node::RFDETRParser)
+DAI_CREATE_NODE(dai_pipeline_create_image_align, dai::node::ImageAlign)
+#define DAI_ALIGN(fn, expr)                                            \
+    DAI_GUARD(fn, {                                                    \
+        DAI_LOCK_GRAPH;                                                \
+        auto align = node_as<dai::node::ImageAlign>(a, "ImageAlign");  \
+        expr;                                                          \
+        return DAI_OK;                                                 \
+    })
+int dai_image_align_set_output_size(dai_node* a, int32_t align_width, int32_t align_height) {
+    DAI_ALIGN(dai_image_align_set_output_size, align->setOutputSize((int)align_width, (int)align_height))
+}
+int dai_image_align_set_out_keep_aspect_ratio(dai_node* a, int keep) {
+    DAI_ALIGN(dai_image_align_set_out_keep_aspect_ratio, align->setOutKeepAspectRatio(keep != 0))
+}
+int dai_image_align_set_num_frames_pool(dai_node* a, int32_t num_frames_pool) {
+    DAI_ALIGN(dai_image_align_set_num_frames_pool, align->setNumFramesPool((int)num_frames_pool))
+}
+int dai_image_align_set_backend(dai_node* a, int32_t backend) {
+    DAI_ALIGN(dai_image_align_set_backend, align->setBackend((dai::Backend)backend))
+}
+int dai_image_align_set_run_on_host(dai_node* a, int run_on_host) {
+    DAI_ALIGN(dai_image_align_set_run_on_host, align->setRunOnHost(run_on_host != 0))
+}
 
 // ---------------------------------------------------------------------------
 // Node (common)
@@ -1445,6 +1474,15 @@ int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_img_frame_plane_stride, {
         *out = msg_as<dai::ImgFrame>(m, "ImgFrame")->getPlaneStride((int)plane);
+        return DAI_OK;
+    })
+}
+int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* out) {
+    DAI_REQUIRE(out, "null out pointer");
+    DAI_GUARD(dai_img_frame_transformation_get_intrinsic_matrix, {
+        auto k = msg_as<dai::ImgFrame>(m, "ImgFrame")->getTransformation().getIntrinsicMatrix();
+        for(int r = 0; r < 3; r++)
+            for(int c = 0; c < 3; c++) out[r * 3 + c] = k[r][c];
         return DAI_OK;
     })
 }
