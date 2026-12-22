@@ -151,6 +151,7 @@ int dai_img_frame_sensor_temperature(const dai_msg* m, float* out) { return DAI_
 int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out) { return DAI_ERR; }
 int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out) { return DAI_ERR; }
 int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* out) { return DAI_ERR; }
+int dai_img_frame_transformation_get_extrinsics(const dai_msg* m, int use_spec_translation, int32_t unit, float out_t[16], int32_t* to_socket) { return DAI_ERR; }
 int dai_encoded_frame_get_info(const dai_msg* m, dai_encoded_frame_info* out) { return DAI_ERR; }
 int dai_imu_data_packets(const dai_msg* m, dai_imu_packet* out, size_t cap, size_t* n) { return DAI_ERR; }
 int dai_gate_control_new(int open, int32_t num_messages, int32_t fps, dai_msg** out) { return DAI_ERR; }

@@ -699,6 +699,10 @@ int dai_img_frame_plane_stride(const dai_msg* m, int32_t plane, uint32_t* out);
 int dai_img_frame_plane_height(const dai_msg* m, uint32_t* out);
 /* getTransformation().getIntrinsicMatrix(), row-major into `out[9]`. */
 int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* out);
+/* getTransformation().getExtrinsics(): getTransformationMatrix(), row-major 4x4, and toCameraSocket.
+ * `use_spec_translation` and `unit` are MANDATORY. */
+int dai_img_frame_transformation_get_extrinsics(const dai_msg* m, int use_spec_translation, int32_t unit,
+                                                float out_t[16], int32_t* to_socket);
 /* EncodedFrame */
 int dai_encoded_frame_get_info(const dai_msg* m, dai_encoded_frame_info* out);
 /* IMUData: writes up to `cap` packets; `*n` = total packet count. */

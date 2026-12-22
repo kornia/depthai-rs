@@ -308,6 +308,13 @@ extern "C" {
         m: *const dai_msg,
         out: *mut f32,
     ) -> c_int;
+    pub fn dai_img_frame_transformation_get_extrinsics(
+        m: *const dai_msg,
+        use_spec_translation: c_int,
+        unit: i32,
+        out_t: *mut f32,
+        to_socket: *mut i32,
+    ) -> c_int;
     pub fn dai_encoded_frame_get_info(m: *const dai_msg, out: *mut dai_encoded_frame_info)
         -> c_int;
     pub fn dai_imu_data_packets(

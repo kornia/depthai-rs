@@ -374,6 +374,13 @@ fn image_align_pairs_depth_with_the_colour_frame() {
         assert!(k.iter().flatten().all(|v| v.is_finite()), "{k:?}");
         if !std::mem::replace(&mut k_said, true) {
             eprintln!("aligned K {k:?}, colour K {:?}", rgb.intrinsics().unwrap());
+            let (to, t) = depth.extrinsics(false, LengthUnit::Meter).unwrap();
+            eprintln!("aligned extrinsics to {to:?} {t:?}");
+            assert_eq!(t[3], [0.0, 0.0, 0.0, 1.0]);
+            for row in &t[..3] {
+                let norm = row[..3].iter().map(|v| v * v).sum::<f32>();
+                assert!((norm - 1.0).abs() < 1e-3, "no rotation: {t:?}");
+            }
         }
         got += 1;
     }

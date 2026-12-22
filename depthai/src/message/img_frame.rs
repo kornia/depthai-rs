@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use depthai_sys as sys;
 
-use crate::enums::{Datatype, ImgFrameType};
+use crate::enums::{CameraBoardSocket, Datatype, ImgFrameType, LengthUnit};
 use crate::error::{out_val, poll_val, Result};
 use crate::message::{AnyMessage, Message, Sealed};
 
@@ -123,5 +123,30 @@ impl ImgFrame {
             let out = k.as_flattened_mut().as_mut_ptr();
             sys::dai_img_frame_transformation_get_intrinsic_matrix(self.any.raw(), out)
         })
+    }
+
+    /// `getTransformation().getExtrinsics()`: the socket they lead to and `X_socket = T · X_frame`
+    /// (row-major), with the turn of a rectified frame in it.
+    ///
+    /// `use_spec_translation` and `unit` as in
+    /// [`CalibrationHandler::camera_extrinsics`](crate::CalibrationHandler::camera_extrinsics).
+    pub fn extrinsics(
+        &self,
+        use_spec_translation: bool,
+        unit: LengthUnit,
+    ) -> Result<(CameraBoardSocket, [[f32; 4]; 4])> {
+        let mut to = 0;
+        // Row-major, as in `intrinsics`.
+        let t = out_val(|t: &mut [[f32; 4]; 4]| unsafe {
+            let out = t.as_flattened_mut().as_mut_ptr();
+            sys::dai_img_frame_transformation_get_extrinsics(
+                self.any.raw(),
+                use_spec_translation as i32,
+                unit.to_raw(),
+                out,
+                &mut to,
+            )
+        })?;
+        Ok((CameraBoardSocket::from_raw(to), t))
     }
 }

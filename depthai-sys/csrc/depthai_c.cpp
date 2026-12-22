@@ -1501,6 +1501,18 @@ int dai_img_frame_transformation_get_intrinsic_matrix(const dai_msg* m, float* o
         return DAI_OK;
     })
 }
+int dai_img_frame_transformation_get_extrinsics(const dai_msg* m, int use_spec_translation, int32_t unit,
+                                                float out_t[16], int32_t* to_socket) {
+    DAI_REQUIRE(out_t && to_socket, "null out pointer");
+    DAI_GUARD(dai_img_frame_transformation_get_extrinsics, {
+        auto e = msg_as<dai::ImgFrame>(m, "ImgFrame")->getTransformation().getExtrinsics();
+        auto t = e.getTransformationMatrix(use_spec_translation != 0, (dai::LengthUnit)unit);
+        for(int r = 0; r < 4; r++)
+            for(int c = 0; c < 4; c++) out_t[r * 4 + c] = t[r][c];
+        *to_socket = (int32_t)e.toCameraSocket;
+        return DAI_OK;
+    })
+}
 int dai_encoded_frame_get_info(const dai_msg* m, dai_encoded_frame_info* out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_encoded_frame_get_info, {
