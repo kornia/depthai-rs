@@ -123,6 +123,7 @@ extern "C" {
     ) -> c_int;
     pub fn dai_node_output_names(n: *mut dai_node, out: *mut *mut c_char) -> c_int;
     pub fn dai_node_input_names(n: *mut dai_node, out: *mut *mut c_char) -> c_int;
+    pub fn dai_node_remove_asset(n: *mut dai_node, key: *const c_char) -> c_int;
     pub fn dai_output_name(o: *mut dai_output, out: *mut *mut c_char) -> c_int;
     pub fn dai_output_link(o: *mut dai_output, i: *mut dai_input) -> c_int;
     pub fn dai_output_unlink(o: *mut dai_output, i: *mut dai_input) -> c_int;
@@ -240,6 +241,10 @@ extern "C" {
         archive: *const dai_nn_archive,
     ) -> c_int;
     pub fn dai_neural_network_set_nn_archive(
+        nn: *mut dai_node,
+        archive: *const dai_nn_archive,
+    ) -> c_int;
+    pub fn dai_neural_network_set_other_model_format(
         nn: *mut dai_node,
         archive: *const dai_nn_archive,
     ) -> c_int;

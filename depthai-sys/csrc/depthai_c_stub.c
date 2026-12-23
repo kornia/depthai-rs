@@ -60,6 +60,7 @@ int dai_node_output_ref(dai_node* n, const char* group, const char* name, dai_ou
 int dai_node_input_ref(dai_node* n, const char* group, const char* name, dai_input** out) { return DAI_ERR; }
 int dai_node_output_names(dai_node* n, char** out) { return DAI_ERR; }
 int dai_node_input_names(dai_node* n, char** out) { return DAI_ERR; }
+int dai_node_remove_asset(dai_node* n, const char* key) { return DAI_ERR; }
 int dai_output_name(dai_output* o, char** out) { return DAI_ERR; }
 int dai_output_link(dai_output* o, dai_input* i) { return DAI_ERR; }
 int dai_output_unlink(dai_output* o, dai_input* i) { return DAI_ERR; }
@@ -111,6 +112,7 @@ int dai_nn_archive_input_size(const dai_nn_archive* a, uint32_t index, uint32_t*
 int dai_neural_network_build_camera( dai_node* nn, dai_node* camera, const dai_nn_model_description* desc, float fps, int32_t resize_mode) { return DAI_ERR; }
 int dai_neural_network_build_output(dai_node* nn, dai_output* output, const dai_nn_archive* archive) { return DAI_ERR; }
 int dai_neural_network_set_nn_archive(dai_node* nn, const dai_nn_archive* archive) { return DAI_ERR; }
+int dai_neural_network_set_other_model_format(dai_node* nn, const dai_nn_archive* archive) { return DAI_ERR; }
 int dai_neural_network_set_num_inference_threads(dai_node* nn, int32_t n) { return DAI_ERR; }
 int dai_neural_network_set_num_pool_frames(dai_node* nn, int32_t n) { return DAI_ERR; }
 int dai_detection_network_build_camera( dai_node* dn, dai_node* camera, const dai_nn_model_description* desc, float fps, int32_t resize_mode) { return DAI_ERR; }

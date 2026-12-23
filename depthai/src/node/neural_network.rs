@@ -108,6 +108,19 @@ impl NeuralNetwork {
         check(unsafe { sys::dai_neural_network_set_nn_archive(self.0.raw(), archive.raw()) })
     }
 
+    /// `setOtherModelFormat` with the archive's model, a DLC or another format; a BLOB or SUPERBLOB
+    /// is an `Err`. The model alone: runtime libraries of the archive are left out, and
+    /// [`input`](Self::input) is linked by hand. [`build_output`](Self::build_output) and
+    /// [`set_nn_archive`](Self::set_nn_archive) also keep the archive in the node, a second copy of
+    /// the model for the node's life.
+    ///
+    /// The model is the node's asset `__model`: see [`Node::remove_asset`](crate::node::Node::remove_asset).
+    pub fn set_other_model_format(&self, archive: &NNArchive) -> Result<()> {
+        check(unsafe {
+            sys::dai_neural_network_set_other_model_format(self.0.raw(), archive.raw())
+        })
+    }
+
     /// Honoured on RVC4 (minimum 1).
     pub fn set_num_inference_threads(&self, n: i32) -> Result<()> {
         check(unsafe { sys::dai_neural_network_set_num_inference_threads(self.0.raw(), n) })

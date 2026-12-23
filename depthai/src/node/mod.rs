@@ -142,6 +142,16 @@ impl NodeHandle {
         Ok(found.map(|raw| unsafe { Input::from_raw(self.clone(), raw) }))
     }
 
+    /// `getAssetManager().remove(key)`: whether the node had such an asset, a file it sends with the
+    /// pipeline. The start copies the assets to the device and nothing reads them again but
+    /// another start, of depthai's reconnect too: so the host can let go of a large one while
+    /// the pipeline runs.
+    pub fn remove_asset(&self, key: &str) -> Result<bool> {
+        let key = cstring(key)?;
+        let rc = unsafe { sys::dai_node_remove_asset(self.raw(), key.as_ptr()) };
+        check(rc).map(|()| rc == 1)
+    }
+
     /// A port reached through a dedicated shim accessor (a node whose ports are
     /// references into subnodes, invisible to the name lookup).
     pub(crate) fn output_from<M: Message>(
@@ -203,6 +213,9 @@ pub trait Node {
     }
     fn input_by_name(&self, spec: &str) -> Result<Option<Input>> {
         self.handle().input_by_name(spec)
+    }
+    fn remove_asset(&self, key: &str) -> Result<bool> {
+        self.handle().remove_asset(key)
     }
     fn pipeline(&self) -> &Pipeline {
         self.handle().pipeline()

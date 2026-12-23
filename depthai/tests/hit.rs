@@ -805,7 +805,8 @@ fn camera_alpha_scaling_range_and_effect() {
     pipeline.stop().unwrap();
 }
 
-/// RF-DETR segmentation parsed on the device. `DEPTHAI_RFDETR_ARCHIVE` names the RVC4 archive.
+/// RF-DETR segmentation parsed on the device, which goes on when the host has let go of the model.
+/// `DEPTHAI_RFDETR_ARCHIVE` names the RVC4 archive.
 #[test]
 #[ignore]
 fn rfdetr_parser_gives_a_mask() {
@@ -829,11 +830,14 @@ fn rfdetr_parser_gives_a_mask() {
         .request_output(size, bgr, ImgResizeMode::Crop, Some(10.0), Some(false))
         .unwrap();
     let nn = pipeline.create::<NeuralNetwork>().unwrap();
-    nn.build_output(&frames, &archive).unwrap();
+    nn.set_other_model_format(&archive).unwrap();
+    frames.link(&nn.input().unwrap()).unwrap();
     let parser = pipeline.create::<RfdetrParser>().unwrap();
     parser.build_output(&nn.out().unwrap(), &archive).unwrap();
     let q = parser.out().unwrap().create_output_queue(2, false).unwrap();
     pipeline.start().unwrap();
+    assert!(nn.remove_asset("__model").unwrap());
+    assert!(!nn.remove_asset("__model").unwrap());
     let result = q
         .get(Duration::from_secs(20))
         .unwrap()
