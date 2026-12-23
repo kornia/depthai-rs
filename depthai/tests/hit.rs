@@ -819,6 +819,7 @@ fn rfdetr_parser_gives_a_mask() {
     };
     use depthai::node::{NeuralNetwork, RfdetrParser};
     use depthai::NNArchive;
+    std::env::set_var("DEPTHAI_RECONNECT_TIMEOUT", "0");
     let archive = NNArchive::open(archive).unwrap();
     let size = archive.input_size(0).unwrap().expect("an input size");
     let dev = open_dev();
@@ -836,8 +837,9 @@ fn rfdetr_parser_gives_a_mask() {
     parser.build_output(&nn.out().unwrap(), &archive).unwrap();
     let q = parser.out().unwrap().create_output_queue(2, false).unwrap();
     pipeline.start().unwrap();
-    assert!(nn.remove_asset("__model").unwrap());
-    assert!(!nn.remove_asset("__model").unwrap());
+    // SAFETY: the start is over and depthai's own reconnect is off.
+    let gone = [(); 2].map(|()| unsafe { nn.remove_asset("__model") }.unwrap());
+    assert_eq!(gone, [true, false]);
     let result = q
         .get(Duration::from_secs(20))
         .unwrap()
