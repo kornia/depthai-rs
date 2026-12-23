@@ -871,6 +871,17 @@ int dai_node_input_ref(dai_node* n, const char* group, const char* name, dai_inp
         return 1;
     })
 }
+int dai_node_remove_asset(dai_node* n, const char* key) {
+    DAI_REQUIRE(key, "null argument");
+    DAI_GUARD(dai_node_remove_asset, {
+        DAI_LOCK_GRAPH;
+        DAI_REQUIRE(n && n->ptr, "null node handle");
+        auto& assets = n->ptr->getAssetManager();
+        if(!assets.get(std::string(key))) return 0;
+        assets.remove(std::string(key));
+        return 1;
+    })
+}
 int dai_node_output_names(dai_node* n, char** out) {
     DAI_REQUIRE(out, "null out pointer");
     DAI_GUARD(dai_node_output_names, {
@@ -1212,6 +1223,13 @@ int dai_neural_network_build_output(dai_node* nn, dai_output* output, const dai_
 }
 int dai_neural_network_set_nn_archive(dai_node* nn, const dai_nn_archive* archive) {
     DAI_NN(dai_neural_network_set_nn_archive, net->setNNArchive(archive_of(archive)))
+}
+int dai_neural_network_set_other_model_format(dai_node* nn, const dai_nn_archive* archive) {
+    DAI_NN(dai_neural_network_set_other_model_format, {
+        auto model = archive_of(archive).getOtherModelFormat();
+        if(!model) throw std::invalid_argument("the archive holds a BLOB or SUPERBLOB, no other model format");
+        net->setOtherModelFormat(std::move(*model));
+    })
 }
 int dai_neural_network_set_num_inference_threads(dai_node* nn, int32_t n) {
     DAI_NN(dai_neural_network_set_num_inference_threads, net->setNumInferenceThreads((int)n))

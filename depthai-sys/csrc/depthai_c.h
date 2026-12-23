@@ -503,6 +503,8 @@ int dai_node_input_ref(dai_node* n, const char* group, const char* name, dai_inp
 /* Newline-joined "group/name" list of every output / input ref. */
 int dai_node_output_names(dai_node* n, char** out);
 int dai_node_input_names(dai_node* n, char** out);
+/* Node::getAssetManager().remove(key): 1 removed, 0 no such asset. */
+int dai_node_remove_asset(dai_node* n, const char* key);
 
 int dai_output_name(dai_output* o, char** out);
 /* depthai validates datatype compatibility and throws -> DAI_ERR. */
@@ -617,6 +619,8 @@ int dai_neural_network_build_camera(
 /* NeuralNetwork::build(output, archive). */
 int dai_neural_network_build_output(dai_node* nn, dai_output* output, const dai_nn_archive* archive);
 int dai_neural_network_set_nn_archive(dai_node* nn, const dai_nn_archive* archive);
+/* NeuralNetwork::setOtherModelFormat(NNArchive::getOtherModelFormat()): the DLC or other model alone. */
+int dai_neural_network_set_other_model_format(dai_node* nn, const dai_nn_archive* archive);
 int dai_neural_network_set_num_inference_threads(dai_node* nn, int32_t n);
 int dai_neural_network_set_num_pool_frames(dai_node* nn, int32_t n);
 /* ports: input "in"; outputs "out" (NNData), "passthrough" */
