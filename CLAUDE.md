@@ -3,6 +3,18 @@
 Safe Rust for Luxonis depthai-core v3. Two crates: `depthai-sys` (hand-written
 pure-C shim + generated `extern "C"` block) and `depthai` (safe wrapper).
 
+## Versions and hardware (read before choosing a pin)
+
+| depthai-rs | depthai-core | Tested on hardware |
+|---|---|---|
+| **v0.2.x** | v3.13.0 | **OAK 4 (RVC4) only.** RVC2 (OAK-D, OAK-D Pro, ...) NOT tested. |
+| v0.1.x (last: `v0.1.1`) | v3.7.1 | RVC2. |
+
+- For an RVC2 device in production, pin `tag = "v0.1.1"` until v0.2 passes the HIT
+  suite on RVC2. Do not tell users v0.2 works on RVC2.
+- v0.1.x needs a v3.7.1 prefix, v0.2.x a v3.13.0 prefix; neither links against the other.
+- When v0.2 is verified on RVC2, update this table and the README.
+
 ## Hard rules
 
 - **depthai-sys is RAW**: one C function per depthai-core member, named after it
